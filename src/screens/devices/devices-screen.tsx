@@ -1,0 +1,46 @@
+import {StyleSheet, Text, View} from 'react-native';
+import React, { useState } from 'react';
+import RootScroll from '../../components/scroll-view';
+import {mainstyles} from '../../helpers/app-styles';
+import {adjust} from '../../helpers/common-functions';
+import {pallette} from '../../utils/pallette';
+import {semibold} from '../../utils/fonts';
+import Header from '../../components/header-with-skip';
+import TopTabs from '../../components/top-tabs';
+import VehicleListScreen from './vehicle-list';
+import DeviceListScreen from './devices-list';
+
+const Devices = ({navigation}: any) => {
+  const tabs = ['Vehicles','Chargers']
+  const [selected, setSelected] = useState(tabs[0])
+  return (
+    <RootScroll>
+      <Header 
+      title="My Devices"
+      hasback={false}
+      onback={() => navigation.goBack()}
+      active={1}
+      onSkip={() => {}}
+      skippable={false}
+      hastitle={true}
+      />
+      <TopTabs tabs={tabs} setSelected={setSelected} />
+      {
+        selected == tabs[0] ?
+        <VehicleListScreen navigation={navigation}/>
+        :
+        <DeviceListScreen/>
+      }
+    </RootScroll>
+  );
+};
+
+export default Devices;
+
+const styles = StyleSheet.create({
+  text: {
+    fontSize: adjust(12),
+    color: pallette.black,
+    fontFamily: semibold,
+  },
+});
