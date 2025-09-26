@@ -6,7 +6,7 @@ import Icon from 'react-native-vector-icons/Ionicons';
 import {h, w} from '../../constants/dimensions';
 import {adjust} from '../../helpers/common-functions';
 import {regular, semibold} from '../../utils/fonts';
-
+  
 const OnGoingBooking = () => {
   return (
     <TouchableOpacity style={styles.container}>

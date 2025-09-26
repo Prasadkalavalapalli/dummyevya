@@ -1,18 +1,29 @@
-import {Image, StyleSheet, Text, View} from 'react-native';
-import {pallette} from '../../utils/pallette';
-import {h, w} from '../../constants/dimensions';
-import {adjust} from '../../helpers/common-functions';
-import {regular, semibold} from '../../utils/fonts';
+import React from 'react';
+import { Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { pallette } from '../../utils/pallette';
+import { h, w } from '../../constants/dimensions';
+import { adjust } from '../../helpers/common-functions';
+import { regular, semibold } from '../../utils/fonts';
+import { useNavigation } from '@react-navigation/native';
+import strings from '../../utils/strings';
 
-const CarInfo = ({info}: {info: any}) => {
-  console.log(info);
-  
+const CarInfo = ({ info }: { info: any }) => {
+  const navigation = useNavigation();
+
   return (
-    <View style={styles.carContainer}>
+    <TouchableOpacity
+      style={styles.carContainer}
+      activeOpacity={0.7}
+      onPress={() =>
+        navigation.navigate(strings.Vehiclepage, { vehicle: info })
+      }
+    >
       <View style={styles.carInfo}>
         <Text style={styles.officeText}>{info?.connectorType}</Text>
         <View>
-          <Text numberOfLines={2} style={styles.carName}>{info?.description}</Text>
+          <Text numberOfLines={2} style={styles.carName}>
+            {info?.model}
+          </Text>
           <Text style={styles.carNumber}>{info?.registrationNo}</Text>
         </View>
         <View style={styles.statusContainer}>
@@ -32,13 +43,14 @@ const CarInfo = ({info}: {info: any}) => {
           </View>
         </View>
       </View>
+
       <View style={styles.carInfo}>
         <Image
           source={require('../../assets/images/home/vehicle.png')}
           style={styles.carImage}
         />
       </View>
-    </View>
+    </TouchableOpacity>
   );
 };
 
@@ -99,7 +111,7 @@ const styles = StyleSheet.create({
   },
   carImage: {
     width: w * 0.45,
-    height: h * 0.2,
+    height: h * 0.2, // ✅ fixed syntax error
     resizeMode: 'contain',
   },
 });

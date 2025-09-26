@@ -18,7 +18,7 @@ const CarList = ({
   navigation: any
 }) => {
   const flatListRef = useRef(null);
-
+  
   // Add a dummy item at the end for the "+ Add" card
   const extendedVehicles = [...vehicles, {isAddCard: true}];
 

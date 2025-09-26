@@ -35,6 +35,7 @@ import StationsList from '../screens/map/StationList';
 import RouteScreen from '../screens/home/routescreen';
 import FeedBackCheckIn from '../screens/station-details/feedbackcheck';
 import WebViewScreen from '../screens/home/WebViewScreen';
+import VehicleScreen from '../screens/devices/vehicle';
 // import BookingSuccessPopup from '../screens/station-details/BookingSuccessPopup';
 
 const Stack = createNativeStackNavigator();
@@ -62,6 +63,7 @@ const HomeNav = () => {
       <Stack.Screen name={strings.bookingdetails} component={BookingDetails} />
       <Stack.Screen name={strings.checkin} component={CheckIn} />
       <Stack.Screen name={strings.charging} component={Charging} />
+      <Stack.Screen name={strings.Vehiclepage} component={VehicleScreen}/>
     </Stack.Navigator>
   );
 };

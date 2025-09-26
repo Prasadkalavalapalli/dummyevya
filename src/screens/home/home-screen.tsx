@@ -1,74 +1,46 @@
-
 import RootScroll from '../../components/scroll-view';
 import Header from './header';
 import { useFocusEffect } from '@react-navigation/native';
-import React, {useContext, useEffect, useState, useCallback} from 'react';
+import React, { useContext, useEffect, useState, useCallback } from 'react';
 
 import Banners from './banners';
 import CarList from './car-info-list';
 import MapSection from './map-section';
 import LinearGradient from 'react-native-linear-gradient';
-import {pallette} from '../../utils/pallette';
-import {Image, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
-import {h, w} from '../../constants/dimensions';
+import { pallette } from '../../utils/pallette';
+import { Image, StyleSheet, Text, TouchableOpacity, View, InteractionManager } from 'react-native';
+import { h, w } from '../../constants/dimensions';
 import OnGoingBooking from './on-going-booking';
-import {nav} from '../../helpers/common-functions';
+import { nav } from '../../helpers/common-functions';
 import strings from '../../utils/strings';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
-import {AppContext} from '../../contexts/app-context';
+import { AppContext } from '../../contexts/app-context';
 import FilterTabs from './FilterTabs';
 import HorizontalChargers from '../map/map-card';
 
-const Home = ({navigation}: any) => {
+// Memoize heavy components to prevent unnecessary re-renders
+const MemoizedCarList = React.memo(CarList);
+const MemoizedMapSection = React.memo(MapSection);
+const MemoizedFilterTabs = React.memo(FilterTabs);
+const MemoizedHorizontalChargers = React.memo(HorizontalChargers);
+
+const Home = ({ navigation }: any) => {
   const context = useContext(AppContext);
   const saveAll = context?.saveUserAndVehicles;
   const [vehicles, setVehicles] = useState(context?.contextState?.vehicles || []);
-
-    //   [
-    //   {
-    //     location: 'Office',
-    //     name: 'Tata Nexon EV',
-    //     rc: 'TS01EV9933',
-    //     battery: '25%',
-    //     tracking: '24km',
-    //   },
-    //   {
-    //     location: 'Home',
-    //     name: 'Tata Nexon EV',
-    //     rc: 'TS01EV9933',
-    //     battery: '25%',
-    //     tracking: '24km',
-    //   },
-    //   {
-    //     location: 'Other',
-    //     name: 'Tata Nexon EV',
-    //     rc: 'TS01EV9933',
-    //     battery: '25%',
-    //     tracking: '24km',
-    //   },
-    // ]
-  
-  const [banners, setBanners] = useState([
+  const [banners] = useState([
     require('../../assets/images/home/banner.png'),
     require('../../assets/images/home/banner.png'),
     require('../../assets/images/home/banner.png'),
   ]);
   const [activevehicle, setActivevehicle] = useState(0);
 
-  // useEffect(() => {
-  //   const clear = async () => {
-  //     await AsyncStorage.clear()
-  //   }
-  //   clear()
-  // },[])
-
- useFocusEffect(
+  useFocusEffect(
     useCallback(() => {
       fetchData();
     }, [])
   );
-
 
   const fetchData = async () => {
     try {
@@ -76,15 +48,18 @@ const Home = ({navigation}: any) => {
 
       const [evRes, userRes] = await Promise.all([
         axios.get(`https://backend.chargeevya.com/api/mobile/myEV/${userId}`),
-        axios.get(
-          `https://backend.chargeevya.com/api/mobile/userDetails/${userId}`,
-        ),
+        axios.get(`https://backend.chargeevya.com/api/mobile/userDetails/${userId}`),
       ]);
 
       if (evRes?.data?.success && userRes?.data?.success) {
-        setVehicles(evRes.data.data.length > 5 ? evRes.data.data.slice(0, 5) : evRes.data.data);
-        saveAll(evRes.data.data, userRes.data.data);
-      }    } catch (err) {
+        // Run heavy state updates after interactions to avoid blocking scroll
+        InteractionManager.runAfterInteractions(() => {
+          const vehicleData = evRes.data.data.length > 5 ? evRes.data.data.slice(0, 5) : evRes.data.data;
+          setVehicles(vehicleData);
+          saveAll(vehicleData, userRes.data.data);
+        });
+      }
+    } catch (err) {
       console.error('Error fetching data', err);
     }
   };
@@ -92,22 +67,26 @@ const Home = ({navigation}: any) => {
   return (
     <>
       <Header
-        franchises={() => nav(navigation, strings.franchises, {franchises: []})}
+        franchises={() => nav(navigation, strings.franchises, { franchises: [] })}
         profile={() => nav(navigation, strings.account)}
       />
-      <RootScroll>
-     
-        <CarList
+      <RootScroll
+        // Optional: improve scroll performance
+        scrollEventThrottle={16}
+        removeClippedSubviews={true}
+      >
+        <MemoizedCarList
           vehicles={vehicles}
           active={activevehicle}
           setActive={setActivevehicle}
           navigation={navigation}
         />
-        <FilterTabs />
-        <MapSection moveToMaps={() => nav(navigation, strings.maptab)} />
-        <HorizontalChargers />
+        <MemoizedFilterTabs />
+        <MemoizedMapSection moveToMaps={() => nav(navigation, strings.maptab)} />
+        <MemoizedHorizontalChargers />
       </RootScroll>
     </>
   );
 };
 export default Home;
+  

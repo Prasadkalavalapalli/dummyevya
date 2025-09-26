@@ -5,30 +5,33 @@ import {
   Text,
   TouchableOpacity,
   View,
+  LayoutAnimation,
+  Platform,
+  UIManager,
 } from 'react-native';
 import { h, w } from '../../constants/dimensions';
-import LinearGradient from 'react-native-linear-gradient'; // ✅ remove curly braces here
+import LinearGradient from 'react-native-linear-gradient';
 import { pallette } from '../../utils/pallette';
 import { adjust } from '../../helpers/common-functions';
 import { medium } from '../../utils/fonts';
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import { useLocation } from '../../contexts/LocationContext';
-import { useNavigation } from '@react-navigation/native'; // ✅ import navigation hook
+import { useNavigation } from '@react-navigation/native';
 import strings from '../../utils/strings';
 
+// Enable LayoutAnimation for Android
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
+
 const Header = ({ franchises, profile }) => {
-  const navigation = useNavigation(); // ✅ now we can use navigation
+  const navigation = useNavigation();
   const [isExpanded, setIsExpanded] = useState(false);
-  const {
-    displayLocation,
-    fullLocation,
-    loading,
-    error,
-    refreshLocation,
-  } = useLocation();
+  const { displayLocation, fullLocation, loading, error, refreshLocation } = useLocation();
 
   const toggleLocationExpansion = () => {
-    if (fullLocation && fullLocation !== displayLocation) {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    if (fullLocation) {
       setIsExpanded(!isExpanded);
     }
   };
@@ -45,39 +48,50 @@ const Header = ({ franchises, profile }) => {
     <View style={styles.stickyHeader}>
       <View style={styles.container}>
         {/* Left: Location */}
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.locationContainer}
           onPress={handleLocationPress}
           activeOpacity={0.7}
         >
-          <Ionicons 
-            name="location-sharp" 
-            size={20} 
-            color={error ? pallette.error : '#000'} 
+          <Ionicons
+            name="location-sharp"
+            size={20}
+            color={error ? pallette.error : '#000'}
           />
-          <Text 
-            style={[
-              styles.locationText,
-              error && styles.errorText,
-              loading && styles.loadingText
-            ]} 
-            numberOfLines={isExpanded ? 0 : 1}
-          >
-            {loading ? 'Fetching location...' : error || fullLocation}
-          </Text>
-          {!loading && !error && fullLocation && fullLocation !== displayLocation && (
-            <Ionicons 
-              name={isExpanded ? "chevron-up" : "chevron-down"} 
-              size={16} 
-              color={'#666'} 
+          <View style={{ flexShrink: 1 }}>
+            <Text
+              style={[
+                styles.locationText,
+                error && styles.errorText,
+                loading && styles.loadingText,
+              ]}
+              numberOfLines={1}
+            >
+              {loading ? 'Fetching location...' : error || fullLocation || displayLocation}
+            </Text>
+
+            {/* Expanded full address below */}
+            {isExpanded && fullLocation && (
+              <Text style={styles.fullLocationText}>
+                {fullLocation}
+              </Text>
+            )}
+          </View>
+
+          {!loading && !error && fullLocation && (
+            <Ionicons
+              name={isExpanded ? 'chevron-up' : 'chevron-down'}
+              size={16}
+              color={'#666'}
               style={styles.expandIcon}
             />
           )}
+
           {(error || loading) && (
-            <Ionicons 
-              name="refresh" 
-              size={16} 
-              color={pallette.primary} 
+            <Ionicons
+              name="refresh"
+              size={16}
+              color={pallette.primary}
               style={styles.refreshIcon}
             />
           )}
@@ -85,18 +99,11 @@ const Header = ({ franchises, profile }) => {
 
         {/* Center: Franchise Button */}
         <LinearGradient
-          start={{x: 0, y: 0}}
+          start={{ x: 0, y: 0 }}
           style={styles.franchiseLinear}
-          colors={[
-            pallette.l1,
-            pallette.l2,
-            pallette.l3,
-            pallette.l4,
-            pallette.l5,
-          ]}>
-          <TouchableOpacity
-            onPress={() => franchises()}
-            style={styles.franchiseButton}>
+          colors={[pallette.l1, pallette.l2, pallette.l3, pallette.l4, pallette.l5]}
+        >
+          <TouchableOpacity onPress={() => franchises()} style={styles.franchiseButton}>
             <Image
               source={require('../../assets/images/icons/franchise.png')}
               style={styles.franchiseImage}
@@ -121,7 +128,6 @@ const Header = ({ franchises, profile }) => {
 
 export default Header;
 
-
 const styles = StyleSheet.create({
   stickyHeader: {
     backgroundColor: '#fff',
@@ -136,9 +142,8 @@ const styles = StyleSheet.create({
   },
   locationContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     flex: 1,
-    maxWidth: '40%',
     paddingRight: 5,
   },
   locationText: {
@@ -148,6 +153,13 @@ const styles = StyleSheet.create({
     marginLeft: w * 0.01,
     flexShrink: 1,
   },
+  fullLocationText: {
+    fontSize: adjust(11),
+    color: '#666',
+    marginLeft: w * 0.01,
+    marginTop: 2,
+    flexWrap: 'wrap',
+  },
   errorText: {
     color: pallette.error,
   },
@@ -156,9 +168,11 @@ const styles = StyleSheet.create({
   },
   expandIcon: {
     marginLeft: 4,
+    alignSelf: 'center',
   },
   refreshIcon: {
     marginLeft: 4,
+    alignSelf: 'center',
   },
   franchiseLinear: {
     maxWidth: w * 0.35,

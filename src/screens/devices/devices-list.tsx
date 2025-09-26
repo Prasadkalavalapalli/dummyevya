@@ -11,7 +11,7 @@ interface Device {
   numberPlate: string;
   image: string;
 }
-
+  
 const vehicles: Device[] = [
   // { id: "1", owner: "Rohith", isPrimary: true, name: "TATA Nexon EV", numberPlate: "TS08EV9876", image: require('../../assets/images/devices/d3.png') },
   // { id: "2", owner: "Geethika", name: "Ather 450 Apex", numberPlate: "AP28EV9876", image: require('../../assets/images/devices/d2.png') },

@@ -30,7 +30,7 @@ import strings from '../../utils/strings';
 import SiteCard from "../map/SiteCard";
 
 const { width, height } = Dimensions.get('window');
-
+  
 // IMPORTANT: move this to env in production
 const GOOGLE_API_KEY = "AIzaSyCBkBMkpv_sE4TLE3ERGQBvL5A1kjdJCkg";
 

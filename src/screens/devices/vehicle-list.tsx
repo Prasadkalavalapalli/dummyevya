@@ -5,6 +5,7 @@ import { pallette } from "../../utils/pallette";
 import { nav } from "../../helpers/common-functions";
 import strings from "../../utils/strings";
 import { AppContext } from "../../contexts/app-context";
+import { useNavigation } from "@react-navigation/native";
 
 interface Vehicle {
   id: string;
@@ -15,45 +16,48 @@ interface Vehicle {
   image: string;
 }
 
-const vehicles: Vehicle[] = [
-  { id: "1", make: "Rohith", isPrimary: true, model: "TATA Nexon EV", registrationNo: "TS08EV9876", image: require('../../assets/images/devices/v3.png') },
-  { id: "2", make: "Geethika", model: "Ather 450 Apex", registrationNo: "AP28EV9876", image: require('../../assets/images/devices/v2.png') },
-  { id: "3", make: "My Comet", model: "MG Comet EV", registrationNo: "TS08EV3356", image: require('../../assets/images/devices/v1.png') },
-];
-
-const VehicleItem: React.FC<{ item: Vehicle }> = ({ item }) => (
-  <View style={styles.vehicleCard}>
-    <Image source={require('../../assets/images/home/vehicle.png')} style={styles.vehicleImage} />
-    <View style={styles.vehicleInfo}>
-      <Text style={styles.ownerText}>
-        {item?.make} {item.isPrimary && <Text style={styles.primaryText}>Primary</Text>}
-      </Text>
-      <Text style={styles.vehicleName}>{item?.model}</Text>
-      <Text style={styles.vehicleNumber}>{item?.registrationNo}</Text>
-    </View>
-    <TouchableOpacity>
+// VehicleItem component
+const VehicleItem: React.FC<{ item: Vehicle; navigation: any }> = ({ item, navigation }) => (
+  <TouchableOpacity
+    activeOpacity={0.7}
+    onPress={() => navigation.navigate(strings.Vehiclepage, { vehicle: item })}
+  >
+    <View style={styles.vehicleCard}>
+      <Image
+        source={item.image || require('../../assets/images/home/vehicle.png')}
+        style={styles.vehicleImage}
+      />
+      <View style={styles.vehicleInfo}>
+        <Text style={styles.ownerText}>
+          {item?.make}{" "}
+          {item.isPrimary && <Text style={styles.primaryText}>Primary</Text>}
+        </Text>
+        <Text style={styles.vehicleName}>{item?.model}</Text>
+        <Text style={styles.vehicleNumber}>{item?.registrationNo}</Text>
+      </View>
       <Text style={styles.arrow}>›</Text>
-    </TouchableOpacity>
-  </View>
+    </View>
+  </TouchableOpacity>
 );
 
-const VehicleListScreen: React.FC = ({navigation}: any) => {
+// VehicleListScreen component
+const VehicleListScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const context = useContext(AppContext);
   const contextstate = context?.contextState;
-  console.log(contextstate);
-  
+
   return (
     <View style={styles.container}>
-      {/* Vehicle List */}
       <FlatList
         data={contextstate?.vehicles || []}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <VehicleItem item={item} />}
+        renderItem={({ item }) => <VehicleItem item={item} navigation={navigation} />}
         contentContainerStyle={styles.listContainer}
       />
 
-      {/* Add Vehicle Button */}
-      <TouchableOpacity onPress={() => nav(navigation, strings.addvehicle,{from: 'vehicles'})} style={styles.addButton}>
+      <TouchableOpacity
+        onPress={() => nav(navigation, strings.addvehicle, { from: "vehicles" })}
+        style={styles.addButton}
+      >
         <Text style={styles.addButtonText}>+ Add Vehicle</Text>
       </TouchableOpacity>
     </View>

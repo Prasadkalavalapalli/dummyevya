@@ -41,7 +41,7 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
     useCallback(() => {
       dispatch(clearStations());
       if (currentLocation) {
-        dispatch(fetchStations({ location: currentLocation }));
+        dispatch(fetchStations({location: currentLocation }));
       }
     }, [dispatch, currentLocation])
  
@@ -309,3 +309,6 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
 });
+      
+  
+    

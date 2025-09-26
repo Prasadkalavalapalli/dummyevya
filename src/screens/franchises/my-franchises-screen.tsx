@@ -15,7 +15,7 @@ const MyFranchises = ({navigation, route}: any) => {
   return (
     <RootScroll>
       <Header
-        onback={() => {}}
+        onback={() => navigation.goBack()}
         active={1}
         onSkip={() => {}}
         skippable={false}

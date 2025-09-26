@@ -1,5 +1,6 @@
 
 
+
 const strings = {
     landing: 'Landing',
     onboarding: 'OnBoarding',
@@ -39,6 +40,7 @@ const strings = {
     stationslist: "StationsList", 
     routescreen:"RouteScreen",
     feedbackcheckin:"FeedBackCheckIn",
+    Vehiclepage:"vehicle page",
 }
 
 export default strings;

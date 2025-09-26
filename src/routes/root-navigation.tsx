@@ -15,9 +15,9 @@ const RootNav = () => {
   return (
     <NavigationContainer>
       <Stack.Navigator screenOptions={{headerShown: false}}>
-        {/* <Stack.Screen name={strings.landing} component={Splash} />
+        <Stack.Screen name={strings.landing} component={Splash} />
         <Stack.Screen name={strings.onboarding} component={OnBoarding} />
-        <Stack.Screen name={strings.auth} component={AuthNav} /> */}
+        <Stack.Screen name={strings.auth} component={AuthNav} />
         <Stack.Screen name={strings.app} component={TabNav} />
       </Stack.Navigator>
     </NavigationContainer>
