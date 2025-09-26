@@ -11,9 +11,27 @@ import { getValue } from '../helpers/common-functions';
 import { ID } from '../constants/dimensions';
 
 const Stack = createNativeStackNavigator();
+
+const linking = {
+  prefixes: ["evya://"],  // custom scheme
+  config: {
+    screens: {
+      [strings.app]: {
+        screens: {
+          [strings.hometab]: {
+            screens: {
+              [strings.bookcharger]: "booking", 
+              [strings.stationdetails]:"stationdetails"// maps to booking screen
+            },
+          },
+        },
+      },
+    },
+  },
+};
 const RootNav = () => {
   return (
-    <NavigationContainer>
+    <NavigationContainer linking={linking}>
       <Stack.Navigator screenOptions={{headerShown: false}}>
         <Stack.Screen name={strings.landing} component={Splash} />
         <Stack.Screen name={strings.onboarding} component={OnBoarding} />

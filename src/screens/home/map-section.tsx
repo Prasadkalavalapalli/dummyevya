@@ -38,12 +38,12 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
   const [mapRegion, setMapRegion] = useState<any>(null);
 
 
-    useCallback(() => {
-      dispatch(clearStations());
-      if (currentLocation) {
-        dispatch(fetchStations({location: currentLocation }));
-      }
-    }, [dispatch, currentLocation])
+    // useCallback(() => {
+    //   dispatch(clearStations());
+    //   if (currentLocation) {
+        
+    //   }
+    // }, [dispatch, currentLocation])
  
 
   // ✅ Update map region
@@ -55,6 +55,7 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
         latitudeDelta: 0.2,
         longitudeDelta: 0.2,
       });
+      dispatch(fetchStations({ location: currentLocation }));
     }
   }, [currentLocation]);
 
@@ -309,6 +310,3 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
 });
-      
-  
-    

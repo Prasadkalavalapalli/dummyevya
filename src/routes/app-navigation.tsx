@@ -69,8 +69,15 @@ const HomeNav = () => {
 };
 const MapNav = () => {
   return (
-    <Stack.Navigator screenOptions={{headerShown: false}}>
-      <Stack.Screen name={strings.map} component={Maps} />
+     <Stack.Navigator screenOptions={{headerShown: false}}>
+      <Stack.Screen 
+  name={strings.map} 
+  component={WebViewScreen} 
+  initialParams={{ 
+    url: "https://evyaapp-web.vercel.app/map", 
+    title: "Route" 
+  }} 
+/>
       <Stack.Screen name={strings.routescreen} component={RouteScreen} />
      
       

@@ -1,10 +1,9 @@
 // stationsApi.js
 import axios from "axios";
 
-const BASE_URL = "https://backend.chargeevya.com/api/mobile";
-const API_URL = `${BASE_URL}/getstations`; // ✅ fixed template literal
-
+const API_URL = "https://backend.chargeevya.com/services/station/getstations";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
+
 
 // Transform API response into usable station data
 const transformStationData = (site, index) => {
@@ -59,7 +58,7 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
   }
 
   // Search
-  if (search?.trim() !== "") params.address = search.trim();
+  if (search && search.trim() !== "") params.address = search.trim();
 
   // From / To
   if (from) params.from = from;
@@ -72,7 +71,10 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
     }
   });
 
-  console.log("URL:", `${API_URL}?${new URLSearchParams(params).toString()}`);
+  const queryString = Object.keys(params)
+    .map((key) => `${key}=${encodeURIComponent(params[key])}`)
+    .join("&");
+  console.log("URL:", `${API_URL}?${queryString}`);
   console.log("Params Object:", params);
 
   const response = await axios.get(API_URL, { params, signal });
@@ -90,64 +92,6 @@ const StationsService = {
   getStationsBySearch: (search, signal) => getStations({ search }, signal),
   getStationsByLocation: (location, signal) => getStations({ location }, signal),
   getStationsByFromTo: (from, to, signal) => getStations({ from, to }, signal),
-
-  // ✅ Get all EV Brands
-  getBrands: async () => {
-    try {
-      const res = await axios.get(`${BASE_URL}/evBrand`);
-      return res?.data;
-    } catch (err) {
-      console.error("Error fetching brands:", err);
-      throw err;
-    }
-  },
-
-  // ✅ Decode VIN (using NHTSA public API)
-  decodeVin: async (vinNumber) => {
-    if (vinNumber.length !== 17) return null;
-    try {
-      const res = await axios.get(
-        `https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVin/${vinNumber}?format=json`
-      );
-      return res?.data?.Results || [];
-    } catch (err) {
-      console.error("Error decoding VIN:", err);
-      throw err;
-    }
-  },
-
-  // ✅ Add a new EV
-  addVehicle: async (vehicleData) => {
-    try {
-      const res = await axios.post(`${BASE_URL}/addEV`, vehicleData);
-      return res?.data;
-    } catch (err) {
-      console.error("Error adding vehicle:", err);
-      throw err;
-    }
-  },
-
-  // ✅ Fetch user's vehicles
-  getVehicles: async (userId) => {
-    try {
-      const res = await axios.get(`${BASE_URL}/myEV/${userId}`);
-      return res?.data;
-    } catch (err) {
-      console.error("Error fetching vehicles:", err);
-      throw err;
-    }
-  },
-
-  // ✅ Fetch user details
-  getUserDetails: async (userId) => {
-    try {
-      const res = await axios.get(`${BASE_URL}/userDetails/${userId}`);
-      return res?.data;
-    } catch (err) {
-      console.error("Error fetching user details:", err);
-      throw err;
-    }
-  },
 };
 
 export default StationsService;
