@@ -62,17 +62,19 @@ export default Header;
 
 const styles = StyleSheet.create({
   container: {
-    height: h * 0.07,
+    height: h * 0.05,
     width: '100%',
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: w * 0.04,
+    paddingHorizontal: w * 0.06,
+   
   },
   row: {
     flexDirection: 'row',
     gap: w * 0.03,
     alignItems: 'center',
+    //  flex:1,
   },
   title: {
     fontSize: adjust(16),

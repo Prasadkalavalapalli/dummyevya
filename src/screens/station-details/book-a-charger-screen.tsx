@@ -14,17 +14,18 @@ import { bold, medium, semibold } from '../../utils/fonts';
 import BackArrow from '../../extra/backarrow';
 import Icon from 'react-native-vector-icons/MaterialIcons';
 import BookingSuccessPopup from '../../extra/BookingSuccessPopup';
+import Header from '../../components/header-with-skip';
 
 const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
   const { station, connector } = route.params || {};
-  
+  console.log(connector);
   const siteName = station?.name || 'Unknown Site';
-  const connectorName = connector?.name || 'Connector details not available';
+  const connectorName = connector?.connectorName || 'Connector details not available';
   const address = station?.address || 'Address not available';
-  const connectorType = connector?.connectors?.[0]?.type || 'Unknown';
-  const powerCapacity = connector?.connectors?.[0]?.capacity || 'Unknown';
-  const price = connector?.connectors?.[0]?.price || '₹0/kWh';
-  const portId = connector?.connectors?.[0]?.portid || null;
+  const connectorType = connector?.connectorType|| 'Unknown';
+  const powerCapacity = connector?.currentType || 'Unknown';
+  const price = connector?.price || '₹0/kWh';
+  const portId = connector?.portId|| null;
 
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
@@ -200,10 +201,15 @@ const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
 
   return (
     <View style={styles.screen}>
-      <View style={styles.header}>
-        <BackArrow />
-        <Text style={styles.headerTitle}>Book Charger</Text>
-      </View>
+     <Header
+        onback={() => navigation.goBack()} // You can leave empty if BackArrow is inside Header
+        active={1}
+        onSkip={() => {}}
+        skippable={false}
+        hastitle={true}
+        title={'Book Charger'}
+
+      />
 
       {/* Station info card */}
       <View style={styles.stationCard}>
@@ -238,6 +244,7 @@ const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
             <Text style={styles.timeValue}>
               {sortedSelected[0] || '--:-- --'}
             </Text>
+         
           </View>
           <View style={styles.timeBox}>
             <Text style={styles.timeLabel}>Duration</Text>
@@ -340,7 +347,7 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 20,
+    marginBottom: 8,
     marginTop: 10,
   },
   headerTitle: {
@@ -353,7 +360,7 @@ const styles = StyleSheet.create({
     backgroundColor: pallette.lightgrey,
     padding: 16,
     borderRadius: 12,
-    marginBottom: 24,
+    marginBottom: 14,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
@@ -409,7 +416,7 @@ const styles = StyleSheet.create({
     fontSize: adjust(16),
     fontFamily: bold,
     color: pallette.black,
-    marginBottom: 16,
+    marginBottom: 10,
   },
   bookedInfo: {
     flexDirection: 'row',
@@ -535,7 +542,7 @@ const styles = StyleSheet.create({
   },
   bookButton: {
     backgroundColor: pallette.primary,
-    padding: 16,
+    padding: 10,
     borderRadius: 12,
     alignItems: 'center',
   },

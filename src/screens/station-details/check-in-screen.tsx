@@ -1,5 +1,5 @@
 import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
 import TopTabs from '../../components/top-tabs';
@@ -10,16 +10,21 @@ import {h} from '../../constants/dimensions';
 import strings from '../../utils/strings';
 import {TextInput} from 'react-native-paper';
 import { SafeAreaView } from 'react-native';
-import BackArrow from '../../extra/backarrow';
+import { useNavigation } from '@react-navigation/native';
+import StationsService from '../../axios/Apis';
+import { useAppContext } from '../../contexts/app-context';
 
-const CheckIn = ({navigation}: any) => {
+
+const CheckIn = () => {
+  const navigation=useNavigation();
   const [input, setInput] = useState('');
   const [activeTab, setActiveTab] = useState(0);
-
-  const walletBalance = 0;
+ const { contextState } = useAppContext();
+  const { userId } = contextState;
+  
   const unitRate = 10;
   const batteryCapacity = 50;
-
+const [wallet,setWallet]=useState([]);
   const tabs = ['By Price', 'By Units', 'By %'];
 
   const getPlaceholder = () => {
@@ -47,17 +52,46 @@ const CheckIn = ({navigation}: any) => {
 
   const isPaymentDisabled = getFinalAmount() < 50;
 
+  useEffect(() => {
+  const loadWallet = async () => {
+    const data = await StationsService.getWalletDetails(userId);
+    setWallet(data); // if you want to store it in state
+  };
+  loadWallet();
+}, []);
+console.log(wallet);
+const walletBalance = wallet.data?.accountBalance;
+const handleAddMoney = () => {
+  console.log('💰 Navigating to Add Money screen...');
+  
+  // Use the strings constant for consistency
+  navigation.navigate(strings.wallettab, {
+    screen: 'WalletNav',
+    params: {
+      screen: strings.addmoney
+    }
+  });
+}
    return (
-    <SafeAreaView style={{flex: 1, backgroundColor: pallette.white}}>
-    <RootScroll contentContainerStyle={{paddingTop: h * 0.06}}>
-      <View style={{marginTop: h * 0.03, flexDirection: 'row', alignItems: 'center'}}>
+    <SafeAreaView style={{flex: 1, backgroundColor: pallette.white,paddingTop: h * 0.02}}>
+      <Header
+        onback={() => navigation.goBack()}
+        active={1}
+        onSkip={() => {}}
+        skippable={false}
+        hastitle={true}
+        title={'EV Charging Check-In'}
+      />
+
+    <RootScroll >
+      {/* <View style={{marginTop: h * 0.03, flexDirection: 'row', alignItems: 'center'}}>
   <BackArrow/>
   <Text style={{fontSize: 18, fontWeight: 'bold', marginLeft: 10, color: pallette.black,marginTop:4}}>
     EV Charging Check-In
   </Text>
-</View>
+</View> */}
 
-     <View style={{marginTop: h * 0.02}}>
+     <View >
       <TopTabs tabs={tabs} onTabChange={setActiveTab} />
     </View>
 
@@ -122,13 +156,15 @@ const CheckIn = ({navigation}: any) => {
         styles.walletAmount,
         {color: isPaymentDisabled ? pallette.grey : pallette.primary},
       ]}>
-      ₹ {walletBalance.toFixed(2)}
+      ₹ {walletBalance+".00"}
     </Text>
 
     {/* Add Money Button */}
     <TouchableOpacity
-      onPress={() => console.log('Add Money pressed')}
-      style={styles.addMoneyBtn}>
+     
+      style={styles.addMoneyBtn}
+       onPress={() =>handleAddMoney()}>
+        
       <Text style={styles.addMoneyText}>Add Money</Text>
     </TouchableOpacity>
   </View>
@@ -154,7 +190,7 @@ const CheckIn = ({navigation}: any) => {
                 {backgroundColor: isPaymentDisabled ? pallette.grey : pallette.primary},
               ]}
               disabled={isPaymentDisabled}
-              onPress={() => nav(navigation, strings.charging)}>
+              onPress={() => navigation.navigate(strings.charging)}>
               <Text style={styles.payButtonText}>Pay & Charge</Text>
             </TouchableOpacity>
           </View>

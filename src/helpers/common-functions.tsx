@@ -2,9 +2,10 @@ import {PixelRatio, Platform} from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {w} from '../constants/dimensions';
 import DeviceInfo from 'react-native-device-info';
+
 const scale = w / 320;
 
-const adjust = (size: number) => {
+export const adjust = (size: number) => {
   const newSize = size * scale;
   if (Platform.OS === 'ios') {
     return Math.round(PixelRatio.roundToNearestPixel(newSize));
@@ -13,7 +14,7 @@ const adjust = (size: number) => {
   }
 };
 
-const saveData = async (key: string, value: any) => {
+export const saveData = async (key: string, value: any) => {
   try {
     const jsonValue = JSON.stringify(value);
     await AsyncStorage.setItem(key, jsonValue);
@@ -22,7 +23,7 @@ const saveData = async (key: string, value: any) => {
   }
 };
 
-const getData = async (key: string) => {
+export const getData = async (key: string) => {
   try {
     const jsonValue = await AsyncStorage.getItem(key);
     return jsonValue != null ? JSON.parse(jsonValue) : undefined;
@@ -32,7 +33,7 @@ const getData = async (key: string) => {
   }
 };
 
-const storeValue = async (key: string, value: any) => {
+export const storeValue = async (key: string, value: any) => {
   try {
     await AsyncStorage.setItem(key, value);
   } catch (e) {
@@ -40,7 +41,7 @@ const storeValue = async (key: string, value: any) => {
   }
 };
 
-const getValue = async (key: string) => {
+export const getValue = async (key: string) => {
   try {
     const value = await AsyncStorage.getItem(key);
     return value != null ? value : undefined;
@@ -50,13 +51,20 @@ const getValue = async (key: string) => {
   }
 };
 
-const nav = (navigation: any, route?: string, params?: any) => {
+export const nav = (navigation: any, route?: string, params?: any) => {
   const {navigate, goBack} = navigation;
   route ? navigate(route, params) : goBack();
 };
 
+export const removeValue = async (key: string): Promise<void> => {
+  try {
+    await AsyncStorage.removeItem(key);
+  } catch (error) {
+    console.log('Error removing value:', error);
+  }
+};
 
-const getDeviceDetails = async () => {
+export const getDeviceDetails = async () => {
   const deviceId = await DeviceInfo.getUniqueId();
   const osVersion = DeviceInfo.getSystemVersion();
   const appVersion = DeviceInfo.getVersion();
@@ -69,6 +77,3 @@ const getDeviceDetails = async () => {
   };
   return details;
 };
-
-
-export {adjust, getData, getValue, saveData, storeValue, nav, getDeviceDetails};

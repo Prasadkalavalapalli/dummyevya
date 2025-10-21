@@ -62,7 +62,8 @@ export const LocationProvider = ({ children }) => {
 
     Geolocation.getCurrentPosition(
       async (position) => {
-        const { latitude, longitude } = position.coords;
+        const { latitude, longitude } = position.coords
+        //  const latitude= 17.6868; const longitude=83.2185;
         setCurrentLocation({ latitude, longitude, timestamp: position.timestamp });
         await reverseGeocode(latitude, longitude);
         setLoading(false);

@@ -1,3 +1,3 @@
-import Address from "./address";
+import AddressScreen from "./AddressScreen";
 
-export {Address};
+export {AddressScreen};

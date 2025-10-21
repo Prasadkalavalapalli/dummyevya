@@ -19,6 +19,8 @@ import strings from '../../utils/strings';
 import axios from 'axios';
 import { AppContext } from '../../contexts/app-context';
 import BackArrow from '../../extra/backarrow';
+import { useDispatch, useSelector } from 'react-redux';
+import { getUserDetails } from '../../redux/AuthSlice';
 
 // Scroll wrapper
 const RootScroll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -67,8 +69,10 @@ const InputField: React.FC<InputProps> = ({
 const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
   const { from } = route?.params || '';
   const context = useContext(AppContext);
-  const saveAll = context?.saveUserAndVehicles;
-
+ const dispatch=useDispatch();
+const { vehicles } = useSelector((state: any) => state.auth);
+console.log(vehicles);
+ const saveAll = vehicles;
   const [active, setActive] = useState(from === 'vehicles' ? 1 : 0);
   const [skip, setSkip] = useState(from === 'vehicles' ? false : true);
   const [title, setTitle] = useState('Add Vehicle');
@@ -211,12 +215,13 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
     try {
       const userId = context?.contextState?.userId;
       if (!userId) return;
-      const [evRes, userRes] = await Promise.all([
-        axios.get(`https://backend.chargeevya.com/api/mobile/myEV/${userId}`),
-        axios.get(`https://backend.chargeevya.com/api/mobile/userDetails/${userId}`),
+      const [evRes] = await Promise.all([
+        // axios.get(`https://backend.chargeevya.com/api/mobile/myEV/${userId}`),
+        // axios.get(`https://backend.chargeevya.com/api/mobile/userDetails/${userId}`),
+        dispatch(getUserDetails(userId))
       ]);
-      if (evRes?.data?.success && userRes?.data?.success) {
-        saveAll(evRes.data.data, userRes.data.data);
+      if (evRes) {
+        // saveAll(evRes.data.data, userRes.data.data);
         from === 'vehicles' ? navigation.goBack() : nav(navigation, strings.app);
       }
     } catch (err) {

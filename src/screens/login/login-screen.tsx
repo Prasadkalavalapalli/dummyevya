@@ -1,6 +1,5 @@
 import React, {useContext, useRef, useState, useEffect} from 'react';
 import {
-  Alert,
   StyleSheet,
   Text,
   TextInput,
@@ -8,6 +7,7 @@ import {
   View,
   ActivityIndicator,
 } from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
 import RootScroll from '../../components/scroll-view';
 import {h, ID, w} from '../../constants/dimensions';
 import Header from './header';
@@ -17,8 +17,21 @@ import {pallette} from '../../utils/pallette';
 import {semibold, regular, medium} from '../../utils/fonts';
 import {AppContext} from '../../contexts/app-context';
 import strings from '../../utils/strings';
-import axios from 'axios';
 import Toast from 'react-native-toast-message';
+import { sendOtp, verifyOtp, setMobileNumber, setTimer, clearError, resetAuthState, getUserDetails } from '../../redux/AuthSlice';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+// Define RootState type based on your store structure
+interface RootState {
+  auth: {
+    mobileNumber: string;
+    timer: number;
+    loading: boolean;
+    otpSent: boolean;
+    otpVerified: boolean;
+    userId: string | null;
+    error: string | null;
+  };
+}
 
 interface LoginProps {
   navigation: any;
@@ -26,7 +39,23 @@ interface LoginProps {
 
 const Login: React.FC<LoginProps> = ({navigation}) => {
   const context = useContext(AppContext);
-  const login = context?.login;
+  
+  if (!context) {
+    throw new Error('Login must be used within AppProvider');
+  }
+  
+  const { login } = context; // Only use login from context
+
+  const dispatch = useDispatch();
+  const { 
+    mobileNumber,
+    timer, 
+    loading, 
+    otpSent, 
+    otpVerified, 
+    userId,
+    error 
+  } = useSelector((state: RootState) => state.auth);
 
   const [otp, setOtp] = useState<string[]>(Array(4).fill(''));
   const inputs = useRef<TextInput[]>([]);
@@ -34,13 +63,120 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
   const [active, setActive] = useState<number>(0);
   const [mobile, setMobile] = useState<string>('');
   const [disabled, setDisabled] = useState<boolean>(true);
-  const [counter, setCounter] = useState<number>(60);
-  const [startTimer, setStartTimer] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [otpErrorMsg, setOtpErrorMsg] = useState<string>('');
-  const [loadingOtp, setLoadingOtp] = useState(false);
-  const [loadingVerify, setLoadingVerify] = useState(false);
 
+  // Map Redux loading state to old loading states
+  const loadingOtp = loading && !otpSent;
+  const loadingVerify = loading && otpSent;
+
+  console.log('User ID:', userId);
+  console.log('OTP Verified:', otpVerified);
+
+useEffect(() => {
+  const handleLoginAfterOtp = async () => {
+    if (otpVerified && userId) {
+      console.log('Login successful, navigating to Home...');
+
+      try {
+        // ✅ Convert to string explicitly
+        const userIdString = userId.toString();
+        await AsyncStorage.setItem(ID, userIdString);
+        console.log('✅ UserId stored successfully in AsyncStorage');
+
+        // ✅ Update context authentication state
+        const loginSuccess = await login(userIdString);
+        
+        if (loginSuccess) {
+          console.log('✅ Login context updated successfully');
+          dispatch(getUserDetails(userId))
+          
+          Toast.show({
+            type: 'success',
+            text1: 'Login Successful',
+            text2: 'You have successfully logged in.',
+          });
+
+          navigation.reset({
+            index: 0,
+            routes: [
+              {
+                name: strings.app,
+                key: `home-${Date.now()}`,
+              },
+            ],
+          });
+        } else {
+          console.error('❌ Login failed in context');
+        }
+      } catch (err) {
+        console.error('❌ Login error:', err);
+        Toast.show({
+          type: 'error',
+          text1: 'Login Error',
+          text2: 'An error occurred during login.',
+        });
+      }
+    }
+  };
+
+  handleLoginAfterOtp();
+}, [otpVerified, userId, login, navigation, dispatch]);
+ 
+    // Handle OTP sent state
+  useEffect(() => {
+    if (otpSent) {
+      setActive(1);
+    }
+  }, [otpSent]);
+
+  // ✅ CORRECTED: Handle errors from Redux
+  useEffect(() => {
+    if (error) {
+      console.log('Redux error:', error);
+      
+      // Extract error code from error string
+      const errorCodeMatch = error.match(/errorCode[:\s]*(\d+)/i) || error.match(/(\d+)/);
+      const errorCode = errorCodeMatch ? errorCodeMatch[1] : null;
+      
+      console.log('Extracted error code:', errorCode);
+      
+      if (errorCode === '1306' || error.includes('Invalid mobile number') || error.includes('not registered')) {
+        Toast.show({
+          type: 'error',
+          text1: 'User not registered',
+          text2: 'Please register first.',
+        });
+        setTimeout(() => {
+          // Use the mobile number from Redux state instead of local state
+          const phoneForRegistration = mobileNumber || mobile.replace(/\D/g, '').slice(-10);
+          nav(navigation, strings.profile, { 
+            from: 'registration', 
+            mobile: phoneForRegistration 
+          });
+        }, 500);
+      } else {
+        Toast.show({
+          type: 'error',
+          text1: 'Error',
+          text2: error,
+        });
+      }
+      dispatch(clearError());
+    }
+  }, [error, dispatch, navigation, mobile, mobileNumber]);
+
+  // Timer effect
+  useEffect(() => {
+    if (timer > 0 && otpSent) {
+      const interval = setInterval(() => {
+        dispatch(setTimer(timer - 1));
+      }, 1000);
+      return () => clearInterval(interval);
+    }
+  }, [timer, otpSent, dispatch]);
+
+  // OTP input handlers
   const handleOtpChange = (value: string, index: number) => {
     const newOtp = [...otp];
     newOtp[index] = value;
@@ -57,26 +193,8 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
     }
   };
 
-  const handleOtpSubmit = () => {
-    login?.('user');
-    nav(navigation, strings.profile);
-  };
-
-  useEffect(() => {
-    if (!startTimer) return;
-
-    const timer = setInterval(() => {
-      setCounter(prev => {
-        if (prev > 0) return prev - 1;
-        clearInterval(timer);
-        return 0;
-      });
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [startTimer]);
-
-  const handleGetOtp = async (mobile: string) => {
+  // ✅ CORRECTED: Get OTP handler - using Redux
+  const handleGetOtp = async () => {
     const phoneNo = mobile.replace(/\D/g, '').slice(-10);
 
     if (phoneNo.length !== 10 || !/^\d+$/.test(phoneNo)) {
@@ -84,124 +202,60 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
       return;
     }
 
-    console.log(`https://backend.chargeevya.com/api/mobile/otp/${phoneNo}`);
-    try {
-      setLoadingOtp(true);
-      setErrorMsg('');
-      const response = await axios.get(
-        `https://backend.chargeevya.com/api/mobile/otp/${phoneNo}`,
-      );
-      console.log(
-        `https://backend.chargeevya.com/api/mobile/otp/${phoneNo}`,
-        response.data,
-      );
-
-      if (!response?.data?.success) {
-        Toast.show({
-          type: 'error',
-          text1: 'OTP Error',
-          text2: 'Failed to send OTP. Try again.',
-        });
-      } else {
-        setActive(1);
-        setCounter(60);
-        setStartTimer(true);
-        Toast.show({
-          type: 'success',
-          text1: 'OTP Sent',
-          text2: `OTP sent to +91-${phoneNo}`,
-        });
-      }
-    } catch (error) {
-      console.error('OTP request error:', error);
-      if (error?.response) {
-        let errorVar = error?.response?.data;
-        console.log(errorVar);
-        if (errorVar?.error_code === 1306) {
-          Toast.show({
-            type: 'error',
-            text1: errorVar?.error_code?.toString(),
-            text2: 'User not registered yet.',
-          });
-          nav(navigation, strings.profile, {from: 'registration', mobile});
-        } else {
-          Toast.show({
-            type: 'error',
-            text1: errorVar?.error_code?.toString(),
-            text2: errorVar?.message,
-          });
-        }
-      } else {
-        Toast.show({
-          type: 'error',
-          text1: 'Network Error',
-          text2: 'Unable to send OTP. Please check your connection.',
-        });
-      }
-    } finally {
-      setLoadingOtp(false);
-    }
+    console.log(`Sending OTP to: ${phoneNo}`);
+    
+    setErrorMsg('');
+    dispatch(sendOtp(phoneNo));
+    // Store mobile number in Redux for consistency
+    dispatch(setMobileNumber(phoneNo));
   };
 
+  // ✅ CORRECTED: Verify OTP handler - using Redux
   const handleVerifyOtp = async () => {
     const isOtpComplete = otp.every(digit => digit !== '');
     const otpValue = otp.join('');
-    const requestParam = `otp=${otpValue}`;
 
     if (!isOtpComplete) {
       setOtpErrorMsg('Please enter all 4 digits of the OTP');
       return;
     }
 
-    try {
-      setLoadingVerify(true);
-      const response = await axios.post(
-        `https://backend.chargeevya.com/api/mobile/otp/verify?${requestParam}`,
-      );
+    if (otpValue.length !== 4) {
+      setOtpErrorMsg('OTP must be 4 digits');
+      return;
+    }
 
-      if (response?.data?.success) {
-        storeValue(ID, response?.data?.data?.userId.toString());
-        login(response?.data?.data?.userId);
-        Toast.show({
-          type: 'success',
-          text1: 'Login Successful',
-          text2: 'You have successfully logged in.',
-        });
-        nav(navigation, strings.app);
-      } else {
-        setOtpErrorMsg('Invalid OTP. Please try again.');
-        Toast.show({
-          type: 'error',
-          text1: 'OTP Verification Failed',
-          text2: 'Invalid or expired OTP',
-        });
+    setOtpErrorMsg('');
+    console.log('Verifying OTP:', otpValue);
+    dispatch(verifyOtp(otpValue));
+  };
+
+  // ✅ CORRECTED: Resend OTP handler - using Redux
+  const handleResendOtp = () => {
+    if (timer === 0) {
+      const phoneNo = mobileNumber || mobile.replace(/\D/g, '').slice(-10);
+      if (phoneNo.length === 10) {
+        dispatch(sendOtp(phoneNo));
       }
-    } catch (error) {
-      console.error('OTP verification error:', error);
-      if (error.response) {
-        let errorVar = error.response.data;
-        console.log(errorVar);
-        Toast.show({
-          type: 'error',
-          text1: errorVar?.error_code?.toString(),
-          text2: errorVar?.message,
-        });
-      } else {
-        Toast.show({
-          type: 'error',
-          text1: 'Network Error',
-          text2: 'Unable to send OTP. Please check your connection.',
-        });
-      }
-    } finally {
-      setLoadingVerify(false);
+    }
+  };
+
+  // Handle back button press
+  const handleBackPress = () => {
+    if (active === 1) {
+      setActive(0);
+      setOtp(Array(4).fill(''));
+      setOtpErrorMsg('');
+      dispatch(resetAuthState());
+    } else {
+      navigation.goBack();
     }
   };
 
   return (
     <RootScroll>
       <View style={styles.container}>
-        <Header active={active} onback={() => setActive(0)} />
+        <Header active={active} onback={handleBackPress} />
         <View style={styles.logoContainer}>
           <Logo type="H" style={styles.logo} />
         </View>
@@ -222,18 +276,24 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
               value={mobile}
               keyboardType="phone-pad"
               onChangeText={val => {
-                const formattedVal =
-                  val.length === 4 ? '' : !mobile.length ? `+91 ${val}` : val;
+                // Format mobile number with +91 prefix
+                let formattedVal = val;
+                if (val.length <= 3) {
+                  formattedVal = '+91 ';
+                } else if (!val.startsWith('+91 ')) {
+                  formattedVal = '+91 ' + val.replace(/\D/g, '');
+                }
+                
                 setMobile(formattedVal);
                 setErrorMsg('');
                 const onlyDigits = formattedVal.replace(/\D/g, '');
-                setDisabled(onlyDigits.length !== 12);
+                setDisabled(onlyDigits.length !== 12); // +91 + 10 digits = 12
               }}
             />
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
             <TouchableOpacity
-              onPress={() => handleGetOtp(mobile)}
+              onPress={handleGetOtp}
               disabled={disabled || loadingOtp}
               style={[
                 styles.otpButton,
@@ -257,7 +317,7 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
         ) : (
           <View>
             <Text style={styles.otpSentText}>
-              A verification OTP has been sent to {mobile}
+              A verification OTP has been sent to +91 {mobileNumber || mobile.replace(/\D/g, '').slice(-10)}
             </Text>
             <View style={styles.row}>
               {otp.map((digit, index) => (
@@ -268,18 +328,26 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
                     {
                       borderWidth: otp[index] ? 1 : 0,
                       borderColor: otpErrorMsg ? 'red' : pallette.primary,
+                      backgroundColor: otpErrorMsg ? '#FFE6E6' : pallette.lightgrey,
                     },
                   ]}
                   maxLength={1}
                   keyboardType="numeric"
                   onChangeText={value => {
                     setOtpErrorMsg('');
-                    handleOtpChange(value, index);
+                    // Only allow numbers
+                    if (/^\d?$/.test(value)) {
+                      handleOtpChange(value, index);
+                    }
                   }}
                   value={digit}
-                  ref={input => (inputs.current[index] = input as TextInput)}
+                  ref={input => {
+                    if (input) {
+                      inputs.current[index] = input;
+                    }
+                  }}
                   onSubmitEditing={
-                    index === otp.length - 1 ? handleOtpSubmit : undefined
+                    index === otp.length - 1 ? handleVerifyOtp : undefined
                   }
                   onKeyPress={({nativeEvent: {key}}) =>
                     key === 'Backspace' && handleBackspacePress(index)
@@ -293,8 +361,15 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
 
             <TouchableOpacity
               onPress={handleVerifyOtp}
-              disabled={loadingVerify}
-              style={[styles.otpButton, {backgroundColor: pallette.primary}]}>
+              disabled={loadingVerify || otp.join('').length !== 4}
+              style={[
+                styles.otpButton, 
+                {
+                  backgroundColor: (loadingVerify || otp.join('').length !== 4) 
+                    ? pallette.mediumgrey 
+                    : pallette.primary
+                }
+              ]}>
               {loadingVerify ? (
                 <ActivityIndicator color={pallette.white} size="small" />
               ) : (
@@ -304,10 +379,10 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
 
             <Text style={styles.otpSentText}>
               Didn't receive OTP?{' '}
-              {counter > 0 ? (
+              {timer > 0 ? (
                 <Text>
                   You can resend in{' '}
-                  <Text style={{color: pallette.primary}}>{counter}s</Text>
+                  <Text style={{color: pallette.primary}}>{timer}s</Text>
                 </Text>
               ) : (
                 <Text
@@ -315,7 +390,7 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
                     color: pallette.primary,
                     textDecorationLine: 'underline',
                   }}
-                  onPress={() => handleGetOtp(mobile)}>
+                  onPress={handleResendOtp}>
                   Resend OTP
                 </Text>
               )}
@@ -323,11 +398,14 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
           </View>
         )}
       </View>
+      <Toast position="top" visibilityTime={3000} />
     </RootScroll>
   );
 };
 
 export default Login;
+
+// ... styles remain the same
 
 const styles = StyleSheet.create({
   container: {

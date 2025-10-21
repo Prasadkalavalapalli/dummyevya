@@ -19,7 +19,7 @@ const SiteCard = ({
   site, 
   onNavigatePress, 
   showDistance = true,
-  distance = "12.6 km",
+  distance = "Navigate",
   onClose // 👈 added onClose prop
 }) => {
   const navigation = useNavigation();
@@ -93,7 +93,7 @@ const SiteCard = ({
               <TouchableOpacity onPress={handleNavigateToSite}>
                 <View style={styles.distanceContainer}>
                   <Image source={require('../../assets/images/icons/location.png')} style={styles.icon} />
-                  <Text style={styles.distance}>  {distance}</Text>
+                  <Text style={styles.distance}> Navigate</Text>
                 </View>
               </TouchableOpacity>
             )}

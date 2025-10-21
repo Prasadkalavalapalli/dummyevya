@@ -14,11 +14,12 @@ const TopTabs: React.FC<TopTabsProps> = ({tabs, onTabChange}) => {
   const [activeTab, setActiveTab] = useState(0);
 
   const handleTabPress = (index: number) => {
-    setActiveTab(index);
-    if (onTabChange) {
-      onTabChange(index);
-    }
-  };
+  setActiveTab(index);
+  if (onTabChange) {
+    onTabChange(tabs[index]); // send tab name instead of index
+  }
+};
+
 
   return (
     <View style={styles.tabContainer}>

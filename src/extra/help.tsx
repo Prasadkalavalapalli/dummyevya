@@ -13,6 +13,8 @@ import {
 import axios from "axios";
 import { pallette } from "../utils/pallette";
 import NeedHelpPopup from "./NeedHelpScreen";
+import { useNavigation } from "@react-navigation/native";
+import Header from "../components/header-with-skip";
 
 interface Note {
   id: number;
@@ -38,7 +40,7 @@ const HelpScreen: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [popupVisible, setPopupVisible] = useState(false);
-
+const navigation=useNavigation();
   // Fetch tickets from backend
   const fetchTickets = async () => {
     try {
@@ -121,11 +123,20 @@ const HelpScreen: React.FC = () => {
   return (
     <SafeAreaView style={styles.container}>
       {/* Header */}
-      <View style={styles.header}>
-        <Text style={styles.headerText}>Help & Support</Text>
+      <View>
+        
+       <Header
+              onback={() => {navigation.goBack()}}
+              active={1}
+              onSkip={() => {}}
+              skippable={false}
+              hastitle={true}
+              title={'Help Center'}
+            />
+            <View  style={styles.header}>
         <TouchableOpacity style={styles.addButton} onPress={() => setPopupVisible(true)}>
           <Text style={styles.addButtonText}>＋ Add</Text>
-        </TouchableOpacity>
+        </TouchableOpacity></View>
       </View>
 
       {/* Tabs */}
@@ -200,13 +211,11 @@ const HelpScreen: React.FC = () => {
 export default HelpScreen;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff", padding: 15 },
+  container: { flex: 1, backgroundColor: "#fff", padding: 15, paddingTop:24, },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     alignItems: "center",
-    marginBottom: 10,
-    marginTop: 25,
   },
   addButton: {
     backgroundColor: pallette.primary,
@@ -217,7 +226,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.3,
     shadowRadius: 3,
-    elevation: 4,
+    // elevation: 4,
   },
   addButtonText: {
     color: "#fff",

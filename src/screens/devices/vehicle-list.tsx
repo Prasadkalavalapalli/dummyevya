@@ -1,10 +1,19 @@
-import React, { useContext } from "react";
-import { View, Text, FlatList, Image, TouchableOpacity, StyleSheet } from "react-native";
+import React, { useRef } from "react";
+import {
+  View,
+  Text,
+  FlatList,
+  Image,
+  TouchableWithoutFeedback,
+  StyleSheet,
+  Animated,
+  Easing,
+} from "react-native";
 import { h, w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
 import { nav } from "../../helpers/common-functions";
 import strings from "../../utils/strings";
-import { AppContext } from "../../contexts/app-context";
+import { useSelector, useDispatch } from "react-redux";
 import { useNavigation } from "@react-navigation/native";
 
 interface Vehicle {
@@ -16,77 +25,107 @@ interface Vehicle {
   image: string;
 }
 
-// VehicleItem component
-const VehicleItem: React.FC<{ item: Vehicle; navigation: any }> = ({ item, navigation }) => (
-  <TouchableOpacity
-    activeOpacity={0.7}
-    onPress={() => navigation.navigate(strings.Vehiclepage, { vehicle: item })}
-  >
-    <View style={styles.vehicleCard}>
-      <Image
-        source={item.image || require('../../assets/images/home/vehicle.png')}
-        style={styles.vehicleImage}
-      />
-      <View style={styles.vehicleInfo}>
-        <Text style={styles.ownerText}>
-          {item?.make}{" "}
-          {item.isPrimary && <Text style={styles.primaryText}>Primary</Text>}
-        </Text>
-        <Text style={styles.vehicleName}>{item?.model}</Text>
-        <Text style={styles.vehicleNumber}>{item?.registrationNo}</Text>
-      </View>
-      <Text style={styles.arrow}>›</Text>
-    </View>
-  </TouchableOpacity>
-);
+const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({
+  item,
+  navigation,
+}) => {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
 
-// VehicleListScreen component
+  const onPressIn = () => {
+    Animated.timing(scaleAnim, {
+      toValue: 0.96,
+      duration: 120,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const onPressOut = () => {
+    Animated.timing(scaleAnim, {
+      toValue: 1,
+      duration: 120,
+      easing: Easing.out(Easing.ease),
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handleNavigate = () => {
+    navigation.navigate(strings.Vehiclepage, { vehicle: item });
+  };
+
+  return (
+    <TouchableWithoutFeedback
+      onPressIn={onPressIn}
+      onPressOut={onPressOut}
+      onPress={handleNavigate}
+    >
+      <Animated.View style={[styles.vehicleCard, { transform: [{ scale: scaleAnim }] }]}>
+        <Image
+          source={item.image ? { uri: item.image } : require("../../assets/images/home/vehicle.png")}
+          style={styles.vehicleImage}
+        />
+        <View style={styles.vehicleInfo}>
+          <Text style={styles.ownerText}>
+            {item?.make}{" "}
+            {item.isPrimary && <Text style={styles.primaryText}>Primary</Text>}
+          </Text>
+          <Text style={styles.vehicleName}>{item?.model}</Text>
+          <Text style={styles.vehicleNumber}>{item?.registrationNo}</Text>
+        </View>
+        <Text style={styles.arrow}>›</Text>
+      </Animated.View>
+    </TouchableWithoutFeedback>
+  );
+};
+
 const VehicleListScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const context = useContext(AppContext);
-  const contextstate = context?.contextState;
+  const dispatch = useDispatch();
+  const { vehicles } = useSelector((state: any) => state.auth);
 
   return (
     <View style={styles.container}>
       <FlatList
-        data={contextstate?.vehicles || []}
+        data={vehicles || []}
         keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <VehicleItem item={item} navigation={navigation} />}
+        renderItem={({ item }) => <AnimatedCard item={item} navigation={navigation} />}
         contentContainerStyle={styles.listContainer}
+        showsVerticalScrollIndicator={false}
       />
 
-      <TouchableOpacity
+      <TouchableWithoutFeedback
         onPress={() => nav(navigation, strings.addvehicle, { from: "vehicles" })}
-        style={styles.addButton}
       >
-        <Text style={styles.addButtonText}>+ Add Vehicle</Text>
-      </TouchableOpacity>
+        <View style={styles.addButton}>
+          <Text style={styles.addButtonText}>+ Add Vehicle</Text>
+        </View>
+      </TouchableWithoutFeedback>
     </View>
   );
 };
 
-// Styles
+// ✨ Styles
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: "#FAFAFA",
     padding: 16,
   },
   listContainer: {
-    paddingBottom: 16,
+    paddingBottom: 20,
   },
   vehicleCard: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: "#fff",
     padding: 14,
-    borderRadius: 10,
-    marginBottom: 8,
+    borderRadius: 14,
+    marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#eee",
+    borderColor: "#E0E0E0",
     shadowColor: "#000",
     shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 3,
   },
   vehicleImage: {
     width: w * 0.2,
@@ -99,40 +138,45 @@ const styles = StyleSheet.create({
   },
   ownerText: {
     fontSize: 14,
-    color: "#444",
+    color: "#333",
   },
   primaryText: {
     fontSize: 12,
-    color: "#1CA96A",
+    color: pallette.primary,
     fontWeight: "600",
-    marginLeft: 6,
   },
   vehicleName: {
     fontSize: 16,
     fontWeight: "600",
+    color: "#111",
   },
   vehicleNumber: {
     fontSize: 14,
-    color: "#666",
+    color: "#777",
   },
   arrow: {
-    fontSize: 20,
+    fontSize: 22,
     color: "#999",
   },
   addButton: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: pallette.primary,
-    paddingVertical: h * 0.02,
+    paddingVertical: h * 0.018,
     paddingHorizontal: 20,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 12,
+    marginTop: 10,
+    backgroundColor: "#fff",
+    shadowColor: "#1CA96A",
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    elevation: 3,
   },
   addButtonText: {
-    color: "#1CA96A",
+    color: pallette.primary,
     fontSize: 16,
-    fontWeight: "600",
+    fontWeight: "700",
   },
 });
 

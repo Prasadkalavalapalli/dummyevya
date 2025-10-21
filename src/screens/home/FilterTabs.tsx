@@ -24,7 +24,6 @@ interface FilterTabsProps {
 const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
   const dispatch = useDispatch();
   const { currentLocation } = useLocation();
-
   const [activeTab, setActiveTab] = useState<string>('');
   const [showFilterBox, setShowFilterBox] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
@@ -34,11 +33,26 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
   const [power, setPower] = useState<string | null>(null);
   const [radius, setRadius] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [evya, setEvya] = useState<string | null>(null);
+  const [chargerFilter, setChargerFilter] = useState<string | null>(null);
 
   const tabs = ['AC', 'DC', 'DC Fast'];
 
+  // Define chargerMap at the component level so it's accessible everywhere
+  const chargerMap: Record<string, string> = {
+    "HPCL CHARGERS": "hpcl",
+    "BPCL CHARGERS": "bpcl", 
+    "IOCL CHARGERS": "iocl",
+    "EVYA CHARGERS": "evya"
+  };
+
+  const radiusMap: Record<string, number> = {
+    "5 kms": 5000,
+    "10 kms": 10000,
+    "30 kms": 30000,
+  };
+
   useEffect(() => {
+    console.log("🔄 FilterTabs - activeTab changed:", activeTab);
     applyFilters();
   }, [activeTab]);
 
@@ -46,67 +60,116 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
     setExpandedCategory(expandedCategory === category ? null : category);
   };
 
- const applyFilters = () => {
-  const radiusMap: Record<string, number> = {
-    "5 kms": 5000,
-    "10 kms": 10000,
-    "30 kms": 30000,
+  const applyFilters = () => {
+    console.log("🎯 FilterTabs - Applying filters...");
+    
+    // Build filters based on current state values
+    const filters = {
+      chargerType: activeTab || null,
+      connectorType: connectorType || null,
+      power: power ? power.replace("kWh", "") : null,
+      radius: radius ? radiusMap[radius] : null,
+      status: status || null,
+      nameFilter: chargerFilter ? chargerMap[chargerFilter] : null,
+    };
+
+    console.log("🔍 FilterTabs - Final filters to apply:", filters);
+    console.log("🔍 FilterTabs - Current location:", currentLocation);
+    console.log("🔍 FilterTabs - Search query:", searchQuery);
+
+    dispatch(updateFilters(filters));
+
+    if (currentLocation) {
+      console.log("🚀 FilterTabs - Dispatching fetchStations with filters...");
+      
+      dispatch(fetchStations({ 
+        location: currentLocation,
+        filters,
+        search: searchQuery || ''
+      }))
+      .unwrap()
+      .then((response) => {
+        console.log("✅ FilterTabs - Stations after applying filters:", response);
+        console.log("✅ FilterTabs - Number of stations:", response?.length || 0);
+        
+        if (!response || response.length === 0) {
+          Alert.alert(
+            "No Stations Found", 
+            "No charging stations available with these filters. Try different filters or a wider search area."
+          );
+        } else {
+          // Show success message with filter details
+          const activeFilters = [];
+          if (activeTab) activeFilters.push(`Type: ${activeTab}`);
+          if (chargerFilter) activeFilters.push(`Charger: ${chargerFilter}`);
+          if (connectorType) activeFilters.push(`Connector: ${connectorType}`);
+          if (power) activeFilters.push(`Power: ${power}`);
+          
+          if (activeFilters.length > 0) {
+            console.log("🎉 FilterTabs - Filters applied successfully:", activeFilters);
+          }
+        }
+      })
+      .catch((err) => {
+        console.error("❌ FilterTabs - Error fetching stations:", err);
+        Alert.alert("Error", "Failed to fetch charging stations. Please try again.");
+      });
+    } else {
+      console.log("❌ FilterTabs - No current location available");
+      Alert.alert("Location Required", "Please enable location services to filter stations.");
+    }
+
+    setShowFilterBox(false);
   };
-
-  const evyaMap: Record<string, boolean> = {
-    "Yes": true,
-    "No": false,
-  };
-
-  // Build filters based on current state values
-  const filters = {
-    chargerType: activeTab || null,
-    connectorType: connectorType || null,
-    power: power ? power.replace("kWh", "") : null,
-    radius: radius ? radiusMap[radius] : null,
-    status: status || null,
-    evya: evya ? evyaMap[evya] : null,
-  };
-
-  dispatch(updateFilters(filters));
-  console.log("Applied Filters:", filters);
-
-  if (currentLocation) {
-    dispatch(fetchStations({ 
-      location: currentLocation,
-      filters,
-      search: searchQuery || ''
-    }))
-    .unwrap()
-    .then((response) => {
-      console.log("Stations after applying filters:", response);
-      if (!response || response.length === 0) {
-        Alert.alert("No Stations Found", "No charging stations available with these filters.");
-      }
-    })
-    .catch((err) => {
-      console.error("Error fetching stations:", err);
-      Alert.alert("Error", "Failed to fetch charging stations.");
-    });
-  }
-
-  setShowFilterBox(false);
-};
 
   const clearFilters = () => {
+    console.log("🧹 FilterTabs - Clearing all filters");
+    
     setActiveTab('');
     setConnectorType(null);
     setPower(null);
     setRadius(null);
     setStatus(null);
-    setEvya(null);
+    setChargerFilter(null);
     setExpandedCategory(null);
     setShowFilterBox(false);
 
+    // Clear filters in Redux
+    const emptyFilters = {
+      chargerType: null,
+      connectorType: null,
+      power: null,
+      radius: null,
+      status: null,
+      nameFilter: null,
+    };
     
+    dispatch(updateFilters(emptyFilters));
+    console.log("🔍 FilterTabs - Cleared filters:", emptyFilters);
+
+    // Refetch stations without filters
+    if (currentLocation) {
+      console.log("🔄 FilterTabs - Refetching stations without filters");
+      dispatch(fetchStations({ 
+        location: currentLocation,
+        filters: emptyFilters,
+        search: searchQuery || ''
+      }));
+    }
   };
-  
-  // Rest of your component code...
+
+  // Check if any filters are active
+  const hasActiveFilters = activeTab || connectorType || power || radius || status || chargerFilter;
+
+  console.log("🔍 FilterTabs - Current state:", {
+    activeTab,
+    connectorType,
+    power,
+    radius,
+    status,
+    chargerFilter,
+    hasActiveFilters
+  });
 
   return (
     <View style={styles.container}>
@@ -125,7 +188,10 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
                 activeTab === item ? styles.activeTab : styles.inactiveTab,
                 !activeTab && styles.inactiveTab,
               ]}
-              onPress={() => setActiveTab(activeTab === item ? '' : item)}>
+              onPress={() => {
+                console.log("🔘 FilterTabs - Tab pressed:", item);
+                setActiveTab(activeTab === item ? '' : item);
+              }}>
               <Ionicons
                 name="flash"
                 size={14}
@@ -146,12 +212,7 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
 
         {/* Filter Icon */}
         <View style={styles.filterActions}>
-          {(activeTab ||
-            connectorType ||
-            power ||
-            radius ||
-            status ||
-            evya) && (
+          {hasActiveFilters && (
             <TouchableOpacity style={styles.clearIcon} onPress={clearFilters}>
               <Ionicons name="close-circle" size={20} color={pallette.error} />
             </TouchableOpacity>
@@ -161,27 +222,19 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
             style={[
               styles.filterIcon,
               showFilterBox && styles.filterIconActive,
-              (activeTab ||
-                connectorType ||
-                power ||
-                radius ||
-                status ||
-                evya) &&
-                styles.filterIconHasFilters,
+              hasActiveFilters && styles.filterIconHasFilters,
             ]}
-            onPress={() => setShowFilterBox(!showFilterBox)}>
+            onPress={() => {
+              console.log("🎛️ FilterTabs - Filter icon pressed");
+              setShowFilterBox(!showFilterBox);
+            }}>
             <Ionicons
               name="filter"
               size={20}
               color={
                 showFilterBox
                   ? pallette.white
-                  : activeTab ||
-                    connectorType ||
-                    power ||
-                    radius ||
-                    status ||
-                    evya
+                  : hasActiveFilters
                   ? pallette.primary
                   : pallette.black
               }
@@ -215,7 +268,10 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
                     styles.filterOption,
                     connectorType === c && styles.activeFilterOption,
                   ]}
-                  onPress={() => setConnectorType(connectorType === c ? null : c)}>
+                  onPress={() => {
+                    console.log("🔌 FilterTabs - Connector selected:", c);
+                    setConnectorType(connectorType === c ? null : c);
+                  }}>
                   <Text
                     style={[
                       styles.filterText,
@@ -248,7 +304,10 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
                     styles.filterOption,
                     power === p && styles.activeFilterOption,
                   ]}
-                  onPress={() => setPower(power === p ? null : p)}>
+                  onPress={() => {
+                    console.log("⚡ FilterTabs - Power selected:", p);
+                    setPower(power === p ? null : p);
+                  }}>
                   <Text
                     style={[
                       styles.filterText,
@@ -281,7 +340,10 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
                     styles.filterOption,
                     radius === r && styles.activeFilterOption,
                   ]}
-                  onPress={() => setRadius(radius === r ? null : r)}>
+                  onPress={() => {
+                    console.log("📍 FilterTabs - Radius selected:", r);
+                    setRadius(radius === r ? null : r);
+                  }}>
                   <Text
                     style={[
                       styles.filterText,
@@ -314,7 +376,10 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
                     styles.filterOption,
                     status === s && styles.activeFilterOption,
                   ]}
-                  onPress={() => setStatus(status === s ? null : s)}>
+                  onPress={() => {
+                    console.log("📊 FilterTabs - Status selected:", s);
+                    setStatus(status === s ? null : s);
+                  }}>
                   <Text
                     style={[
                       styles.filterText,
@@ -327,33 +392,37 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
             </View>
           )}
 
-          {/* Evya Chargers */}
+          {/* Charger Types */}
           <TouchableOpacity
             style={styles.categoryHeader}
-            onPress={() => toggleCategory('evya')}>
-            <Text style={styles.categoryTitle}>Evya Chargers</Text>
+            onPress={() => toggleCategory('charger')}>
+            <Text style={styles.categoryTitle}>Charger Types</Text>
             <Ionicons
-              name={expandedCategory === 'evya' ? 'chevron-up' : 'chevron-down'}
+              name={expandedCategory === 'charger' ? 'chevron-up' : 'chevron-down'}
               size={18}
               color={pallette.black}
             />
           </TouchableOpacity>
-          {expandedCategory === 'evya' && (
+          {expandedCategory === 'charger' && (
             <View style={styles.optionGroup}>
-              {['Yes', 'No'].map((e) => (
+              {['HPCL CHARGERS', 'BPCL CHARGERS','IOCL CHARGERS',"EVYA CHARGERS"].map((charger) => (
                 <TouchableOpacity
-                  key={e}
+                  key={charger}
                   style={[
                     styles.filterOption,
-                    evya === e && styles.activeFilterOption,
+                    chargerFilter === charger && styles.activeFilterOption,
                   ]}
-                  onPress={() => setEvya(evya === e ? null : e)}>
+                  onPress={() => {
+                    console.log("🔋 FilterTabs - Charger selected:", charger);
+                    console.log("🔋 FilterTabs - Will send nameFilter:", chargerMap[charger]);
+                    setChargerFilter(chargerFilter === charger ? null : charger);
+                  }}>
                   <Text
                     style={[
                       styles.filterText,
-                      evya === e && { color: pallette.white },
+                      chargerFilter === charger && { color: pallette.white },
                     ]}>
-                    {e}
+                    {charger}
                   </Text>
                 </TouchableOpacity>
               ))}
@@ -364,7 +433,10 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
           <View style={styles.filterButtons}>
             <TouchableOpacity
               style={[styles.filterButton, styles.cancelButton]}
-              onPress={() => setShowFilterBox(false)}>
+              onPress={() => {
+                console.log("❌ FilterTabs - Cancel pressed");
+                setShowFilterBox(false);
+              }}>
               <Text style={[styles.filterButtonText, { color: pallette.black }]}>
                 Cancel
               </Text>

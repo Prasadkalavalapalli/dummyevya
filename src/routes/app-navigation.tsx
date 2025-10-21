@@ -23,7 +23,7 @@ import BookingDetails from '../screens/account/booking-details-screen';
 import RecentTransactions from '../screens/wallet/recent-transaction-list-screen';
 import Account from '../screens/account/account-screen';
 import { Store } from '../screens/store';
-import { Address } from '../screens/address';
+import { Address, AddressScreen } from '../screens/address';
 import { AddVehicleScreen } from '../screens/add-vehicle';
 import { ProfileScreen } from '../screens/account';
 import { StationDetails } from '../screens/station-details';
@@ -36,6 +36,9 @@ import RouteScreen from '../screens/home/routescreen';
 import FeedBackCheckIn from '../screens/station-details/feedbackcheck';
 import WebViewScreen from '../screens/home/WebViewScreen';
 import VehicleScreen from '../screens/devices/vehicle';
+import AddMoney from '../screens/wallet/AddMoney';
+import AboutEvya from '../screens/station-details/AboutEvya';
+import PrivacyPolicy from '../screens/station-details/PrivacyPolicy';
 // import BookingSuccessPopup from '../screens/station-details/BookingSuccessPopup';
 
 const Stack = createNativeStackNavigator();
@@ -47,7 +50,6 @@ const HomeNav = () => {
       <Stack.Screen name={strings.account} component={Account} />
       <Stack.Screen name={strings.reqfranchise} component={RequestFranchise} />
       <Stack.Screen name={strings.devices} component={Devices} />
-      <Stack.Screen name={strings.address} component={Address} />
       <Stack.Screen name={strings.addvehicle} component={AddVehicleScreen} />
       <Stack.Screen name={strings.profile} component={ProfileScreen} />
       <Stack.Screen name={strings.help}component={HelpScreen}/>
@@ -64,6 +66,9 @@ const HomeNav = () => {
       <Stack.Screen name={strings.checkin} component={CheckIn} />
       <Stack.Screen name={strings.charging} component={Charging} />
       <Stack.Screen name={strings.Vehiclepage} component={VehicleScreen}/>
+      <Stack.Screen name={strings.aboutevya} component={AboutEvya} />
+      <Stack.Screen name={strings.privacypolicy} component={PrivacyPolicy}/>
+      <Stack.Screen name={strings.address}component={AddressScreen}/>
     </Stack.Navigator>
   );
 };
@@ -96,6 +101,7 @@ const WalletNav = () => {
     <Stack.Navigator screenOptions={{headerShown: false}}>
       <Stack.Screen name={strings.wallet} component={Wallet} />
       <Stack.Screen name={strings.recenttransactions} component={RecentTransactions} />
+      <Stack.Screen name={strings.addmoney} component={AddMoney}/>
     </Stack.Navigator>
   );
 };

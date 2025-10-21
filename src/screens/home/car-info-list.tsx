@@ -83,13 +83,13 @@ const styles = StyleSheet.create({
   },
   addCard: {
     width: w * 0.4,
-    height: h * 0.2,
+    height: 120,
     backgroundColor: pallette.lightgrey,
     justifyContent: 'center',
     alignItems: 'center',
     marginHorizontal: w * 0.05,
     borderRadius: 12,
-    marginVertical: h * 0.01,
+    // marginVertical: h * 0.01,
   },
   addCardText: {
     color: pallette.primary,

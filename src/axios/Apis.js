@@ -1,10 +1,42 @@
-// stationsApi.js
 import axios from "axios";
+import { ConvertedEVStations } from "../Apev/ConvertedEVStations";
 
-const API_URL = "https://backend.chargeevya.com/services/station/getstations";
+const API_URL = "https://backend.chargeevya.com/services/station/getstationsjson";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
+const BASE_URL = "https://backend.chargeevya.com/api/mobile";
+const OCPP_URL="https://ocpp16.chargeevya.com/ocpp";
 
+const apiClient = axios.create({
+  baseURL: BASE_URL,
+  timeout: 30000,
+  headers: {
+    'Content-Type': 'application/json',
+  },
+});
 
+// Add request interceptor to include auth token if needed
+apiClient.interceptors.request.use(
+  async (config) => {
+    // TODO: Add authorization token if available
+    // const token = await getAuthToken();
+    // if (token) {
+    //   config.headers.Authorization = `Bearer ${token}`;
+    // }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
+
+// Add response interceptor for error handling
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    console.error('API Error:', error);
+    return Promise.reject(error);
+  }
+);
 // Transform API response into usable station data
 const transformStationData = (site, index) => {
   const allConnectors =
@@ -25,21 +57,21 @@ const transformStationData = (site, index) => {
     available: site.availablePorts || 0,
     totalPorts: site.totalPorts || 0,
     totalStations: site.totalStations || 0,
-    managerName: site.managerName || "Not specified",
-    managerPhone: site.managerPhone || "Not specified",
-    managerEmail: site.managerEmail || "Not specified",
-    connectors: uniqueConnectors.length > 0 ? uniqueConnectors : ["Unknown"],
+    managerName: site.managerName || "-",
+    managerPhone: site.managerPhone || "-",
+    managerEmail: site.managerEmail || "-",
+    connectors: uniqueConnectors.length > 0 ? uniqueConnectors : ["----"],
     originalData: { ...site },
     dataSource: "api",
     image: DEFAULT_IMAGE,
-    current_type: "AC/DC",
-    power: "60-240 kw",
-    price: "₹15-40",
-    distance: "20 km",
+    current_type: site.stations?.[0]?.current_type||"----",
+    power: "  --- ",
+    price: "---",
+    distance: "Navigate",
   };
 };
 
-// Core function
+//Core function
 const getStations = async ({ location, filters, search, from, to } = {}, signal) => {
   let params = {};
 
@@ -54,7 +86,7 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
     if (filters.power != null) params.minPower = filters.power;
     if (filters.chargerType != null) params.powerType = filters.chargerType;
     if (filters.status != null) params.status = filters.status;
-    if (filters.evya != null) params.evya = filters.evya;
+    if (filters.nameFilter != null) params.nameFilter = filters.nameFilter;
   }
 
   // Search
@@ -85,6 +117,51 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
   return stationsData.map(transformStationData);
 };
 
+// this shows the apev stations
+// const getStations = async ({ location, filters, search, from, to } = {}, signal) => {
+//   try {
+//     const params = {};
+
+//     if (location?.latitude != null) params.latitude = location.latitude;
+//     if (location?.longitude != null) params.longitude = location.longitude;
+
+//     const response = ConvertedEVStations;
+
+//     // ✅ If API returns stations, use them
+//     if (Array.isArray(response.data) && response.data.length > 0) {
+//       return response.data.map(transformStationData);
+//     }
+//     // ✅ Otherwise use local fallback data
+//     console.warn("No API data found, using local EV station data");
+//     return ConvertedEVStations().map((st, index) => transformStationData(st, index));
+//   } catch (error) {
+//     console.error("API failed, using local EV station data:", error);
+//     // ✅ Use local fallback on error
+//     return ConvertedEVStations().map((st, index) => transformStationData(st, index));
+//   }
+// };
+
+
+
+const getTransactionTitle = (transaction) => {
+  if (transaction.amtCredit > 0) return "Amount Credited";
+  if (transaction.amtDebit > 0) return "Amount Debited";
+  return "Transaction";
+};
+
+const formatDate = (timestamp) => {
+  if (!timestamp) return "N/A";
+  return new Date(timestamp).toLocaleDateString();
+};
+
+const formatTime = (timestamp) => {
+  if (!timestamp) return "N/A";
+  return new Date(timestamp).toLocaleTimeString();
+};
+
+const formatAmount = (transaction) => {
+  return transaction.amtCredit > 0 ? `+${transaction.amtCredit}` : `-${transaction.amtDebit}`;
+};
 // Single export object
 const StationsService = {
   getStations,
@@ -92,6 +169,502 @@ const StationsService = {
   getStationsBySearch: (search, signal) => getStations({ search }, signal),
   getStationsByLocation: (location, signal) => getStations({ location }, signal),
   getStationsByFromTo: (from, to, signal) => getStations({ from, to }, signal),
+
+
+  
+  sendOtp: async (mobileNumber) => {
+  try {
+    const phoneNo = mobileNumber.replace(/\D/g, '').slice(-10);
+    
+    if (phoneNo.length !== 10) {
+      return {
+        success: false,
+        message: "Please enter a valid 10-digit phone number"
+      };
+    }
+
+    const response = await axios.get(`${BASE_URL}/otp/${phoneNo}`);
+    console.log('OTP API Success Response:', response.data); // Debug log
+    
+    return {
+      success: response.data?.success || false,
+      message: response.data?.message || "OTP sent successfully",
+      data: response.data?.data || {}
+    };
+  } catch (error) {
+    console.error("OTP send error details:", {
+      status: error.response?.status,
+      data: error.response?.data,
+      message: error.message
+    });
+    
+    // Extract error message from different possible locations
+    const errorMessage = error.response?.data?.message || 
+                        error.response?.data?.error || 
+                        error.message || 
+                        "Failed to send OTP";
+    
+    return {
+      success: false,
+      message: errorMessage,
+      error: error.response?.data
+    };
+  }
+},
+  verifyOtp: async (otp) => {
+    try {
+      const response = await axios.post(`${BASE_URL}/otp/verify?otp=${otp}`);
+      
+      return {
+        success: response.data?.success || false,
+        message: response.data?.message || "OTP verified successfully",
+        data: response.data?.data || {}
+      };
+    } catch (error) {
+      console.error("OTP verification error:", error);
+      return {
+        success: false,
+        message: error.response?.data?.message || "Failed to verify OTP",
+        error: error.response?.data
+      };
+    }
+  },
+
+  // User Registration
+  registerUser: async (userData) => {
+    try {
+      const response = await axios.post(`${BASE_URL}/userRegistartion`, userData);
+      
+      return {
+        success: response.data?.success || false,
+        message: response.data?.message || "User registered successfully",
+        data: response.data?.data || []
+      };
+    } catch (error) {
+      console.error("Registration error:", error);
+      return {
+        success: false,
+        message: error.response?.data?.message || "Registration failed",
+        error: error.response?.data
+      };
+    }
+  },
+
+  // Update User Profile
+  updateProfile: async (userData) => {
+    try {
+      const response = await axios.put(`${BASE_URL}/updateUserDetails`, userData);
+      console.log(userData);
+      console.log(response);
+      
+      return {
+        success: response.data?.success || false,
+        message: response.data?.message || "Profile updated successfully",
+        data: response.data?.data || {}
+      };
+    } catch (error) {
+      console.error("Profile update error:", error);
+      return {
+        success: false,
+        message: error.response?.data?.message || "Profile update failed",
+        error: error.response?.data
+      };
+    }
+  },
+ getUserDetails: async (userId) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/userDetails/${userId}`);
+    console.log('API response:', response.data);
+    return {
+      success: true,
+       data:response.data,
+    };
+  } catch (error) {
+    return {
+      success: false,
+      message: error.response?.data?.message || error.message,
+    };
+  }
+},
+
+getWalletDetails: async (userId, signal) => {
+    try {
+      const response = await axios.get(`${BASE_URL}/walletDetails/${userId}`, { signal });
+      if (response.data.success) {
+        return {
+          success: true,
+          message: response.data.message,
+          data: response.data.data[0] || null, // first wallet object
+        };
+      } else {
+        return {
+          success: false,
+          message: response.data.message || "Failed to fetch wallet details",
+          data: null,
+        };
+      }
+    } catch (error) {
+      console.error("Error fetching wallet details:", error);
+      return {
+        success: false,
+        message: error.response?.data?.message || "Network error occurred",
+        data: null,
+      };
+    }
+  },
+
+  // Wallet transactions
+  getWalletTransactions: async (walletId, signal) => {
+    try {
+      const response = await axios.get(`${BASE_URL}/walletTransactions/${walletId}`, { signal });
+
+      if (response.data.success) {
+        const transformedData = response.data.data.map((transaction) => ({
+          id: transaction.id?.toString() || `transaction-${Date.now()}`,
+          title: getTransactionTitle(transaction),
+          date: formatDate(transaction.createTimeStamp || transaction.creationDate),
+          time: formatTime(transaction.createTimeStamp || transaction.creationDate),
+          amount: formatAmount(transaction),
+          isCredit: transaction.amtCredit > 0,
+          originalData: { ...transaction },
+        }));
+
+        return {
+          success: true,
+          message: response.data.message,
+          data: transformedData,
+        };
+      } else {
+        return {
+          success: false,
+          message: response.data.message || "Failed to fetch transactions",
+          data: [],
+        };
+      }
+    } catch (error) {
+      console.error("Error fetching wallet transactions:", error);
+      return {
+        success: false,
+        message: error.response?.data?.message || "Network error occurred",
+        data: [],
+      };
+    }
+  },
+
+  // Wallet (details + transactions)
+  getCompleteWalletData: async (userId, signal) => {
+    try {
+      const walletDetails = await StationsService.getWalletDetails(userId, signal);
+
+      if (!walletDetails.success || !walletDetails.data) {
+        return {
+          success: false,
+          message: walletDetails.message,
+          wallet: null,
+          transactions: [],
+        };
+      }
+
+      const walletId = walletDetails.data.id;
+      console.log(walletId);
+
+      const transactions = await StationsService.getWalletTransactions(walletId, signal);
+      console.log(transactions);
+
+      return {
+        success: true,
+        message: "Wallet data retrieved successfully",
+        wallet: walletDetails.data,
+        transactions: transactions.data || [],
+      };
+    } catch (error) {
+      console.error("Error fetching complete wallet data:", error);
+      return {
+        success: false,
+        message: "Failed to fetch wallet data",
+        wallet: null,
+        transactions: [],
+      };
+    }
+  },
+
+  // Payment APIs
+  /**
+   * Create payment transaction in backend
+   * @param {number} userId - User ID
+   * @param {number} amount - Amount to be credited
+   * @param {AbortSignal} signal - Optional abort signal for cancellation
+   * @returns {Promise<Object>} Transaction data
+   */
+  createPaymentTransaction: async (userId, amount, signal = null) => {
+    try {
+      const config = signal ? { signal } : {};
+      
+      const response = await apiClient.post('/add_payment', {
+        userId: userId,
+        amtCredit: amount.toString()
+      }, config);
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || 'Failed to create payment transaction');
+      }
+
+      console.log('Payment transaction created:', response.data.data);
+      return response.data.data;
+    } catch (error) {
+      console.error('Error creating payment transaction:', error);
+      
+      if (axios.isAxiosError(error)) {
+        if (error.code === 'ECONNABORTED') {
+          throw new Error('Request timeout. Please check your internet connection.');
+        }
+        if (error.response) {
+          throw new Error(`Server error: ${error.response.status} - ${error.response.data?.message || 'Unknown error'}`);
+        }
+        if (error.request) {
+          throw new Error('Network error: Unable to connect to server.');
+        }
+      }
+      
+      throw error;
+    }
+  },
+
+  /**
+   * Verify payment with backend after Razorpay payment
+   * @param {Object} paymentData - Payment data from Razorpay
+   * @param {string} paymentData.razorpay_order_id - Razorpay order ID
+   * @param {string} paymentData.razorpay_payment_id - Razorpay payment ID
+   * @param {string} paymentData.razorpay_signature - Razorpay signature
+   * @param {AbortSignal} signal - Optional abort signal for cancellation
+   * @returns {Promise<Object>} Verification result
+   */
+  verifyPayment: async (paymentData, signal = null) => {
+    try {
+      const config = signal ? { signal } : {};
+      
+      const response = await apiClient.post('/handle-payment-callback', {
+        razorpay_order_id: paymentData.razorpay_order_id,
+        razorpay_payment_id: paymentData.razorpay_payment_id,
+        razorpay_signature: paymentData.razorpay_signature,
+      }, config);
+
+      if (!response.data.success) {
+        throw new Error(response.data.message || 'Payment verification failed');
+      }
+
+      console.log('Payment verification response:', response.data);
+      return response.data;
+    } catch (error) {
+      console.error('Payment verification error:', error);
+      
+      if (axios.isAxiosError(error)) {
+        if (error.code === 'ECONNABORTED') {
+          throw new Error('Verification timeout. Please check your payment status.');
+        }
+        if (error.response) {
+          throw new Error(`Verification failed: ${error.response.status} - ${error.response.data?.message || 'Unknown error'}`);
+        }
+        if (error.request) {
+          throw new Error('Network error: Unable to verify payment.');
+        }
+      }
+      
+      throw error;
+    }
+  },
+
+  // Update User Details
+updateUserDetails: async (userData, signal = null) => {
+  try {
+    const config = signal ? { signal } : {};
+    
+    const response = await apiClient.put('/updateUserDetails', userData, config);
+
+    console.log('Update user details response:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('Update user details error:', error);
+    
+    if (axios.isAxiosError(error)) {
+      if (error.code === 'ECONNABORTED') {
+        throw new Error('Request timeout. Please check your internet connection.');
+      }
+      if (error.response) {
+        throw new Error(`Server error: ${error.response.status} - ${error.response.data?.message || 'Unknown error'}`);
+      }
+      if (error.request) {
+        throw new Error('Network error: Unable to update user details.');
+      }
+    }
+    
+    throw error;
+  }
+},
+
+ // Add Address
+addAddress: async (userId, addressData, signal = null) => {
+  try {
+    const config = signal ? { signal } : {};
+    
+    const response = await apiClient.post(`/addAddress/${userId}`, addressData, config);
+
+    console.log('Address API response:', response.data);
+    return response.data;
+  } catch (error) {
+    console.error('Error adding address:', error);
+    
+    if (axios.isAxiosError(error)) {
+      if (error.code === 'ECONNABORTED') {
+        throw new Error('Request timeout. Please check your internet connection.');
+      }
+      if (error.response) {
+        throw new Error(`Server error: ${error.response.status} - ${error.response.data?.message || 'Unknown error'}`);
+      }
+      if (error.request) {
+        throw new Error('Network error: Unable to save address.');
+      }
+    }
+    
+    throw error;
+  }
+},
+
+
+requestFranchise: async (franchiseData) => {
+  try {
+    const response = await axios.post(
+      "https://backend.chargeevya.com/services/station/request-franchise",
+      franchiseData,
+      { 
+        headers: { 
+          'Content-Type': 'application/json',
+        } 
+      }
+    );
+
+    console.log('Franchise API Response:', response.data);
+    
+    return {
+      success: true,
+      message: "Franchise request submitted successfully",
+      data: response.data
+    };
+  } catch (error) {
+    console.error("Request Franchise Error:", error);
+    const errorMessage = error.response?.data?.message || error.message || "Failed to submit franchise request";
+    return { 
+      success: false, 
+      message: errorMessage, 
+      error: error.response?.data 
+    };
+  }
+},
+// Add this to your existing StationsService object
+getRequestedFranchises: async (userId) => {
+  try {
+    const response = await axios.get(
+      `https://backend.chargeevya.com/services/station/requested-franchises/${userId}`,
+      { 
+        headers: { 
+          'Content-Type': 'application/json',
+        } 
+      }
+    );
+
+    console.log('Franchises API Response:', response.data);
+    
+    return {
+      success: true,
+      message: "Franchises fetched successfully",
+      data: response.data.data || [] // Extract the data array from response
+    };
+  } catch (error) {
+    console.error("Get Franchises Error:", error);
+    const errorMessage = error.response?.data?.message || error.message || "Failed to fetch franchises";
+    return { 
+      success: false, 
+      message: errorMessage, 
+      error: error.response?.data,
+      data: []
+    };
+  }
+},
+
+
+//  Send ReserveNow request
+ occprequests :async (data) => {
+  try {
+    const response = await axios.post(`${OCPP_URL}/request`, data);
+    return response;
+  } catch (error) {
+    return handleError(error, "Failed to  request the ocpp");
+  }
+},
+
+//  Get Reservation by ID
+ getReservationById : async (reservationId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/reservation?reservationId=${reservationId}`);
+    return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch reservation details");
+  }
+},
+
+//  Get All Reservations by User
+ getAllReservationsByUser: async (userId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/reservations/total?userId=${userId}`);
+    return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch reservations");
+  }
+},
+
+//  Get Upcoming (Reserved) Reservations
+ getUpcomingReservations :async (userId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/reservations/upcoming?userId=${userId}`);
+    return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch upcoming reservations");
+  }
+},
+
+//  Get Completed Reservations
+getCompletedReservations:async (userId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/reservations/completed?userId=${userId}`);
+    return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch completed reservations");
+  }
+},
+
+//  Get Cancelled Reservations
+ getCancelledReservations: async (userId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/reservations/cancelled?userId=${userId}`);
+    return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch cancelled reservations");
+  }
+},
+
+/* =====================  COMMON ERROR HANDLER ===================== */
+
+
+
+};
+const handleError = (error, defaultMessage) => {
+  console.error("API Error:", error);
+  const message =
+    error.response?.data?.message ||
+    error.response?.data?.error ||
+    error.message ||
+    defaultMessage;
+  return { success: false, message };
 };
 
 export default StationsService;

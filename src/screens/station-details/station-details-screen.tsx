@@ -8,7 +8,8 @@ import {
   TouchableOpacity,
   FlatList,
   Linking,
-  Dimensions
+  Dimensions,
+  Share
 } from "react-native";
 import { h, w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
@@ -16,6 +17,7 @@ import TopTabs from "../../components/top-tabs";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import { bold, regular } from "../../utils/fonts";
 import BackArrow from "../../extra/backarrow";
+import Header from "../../components/header-with-skip";
 
 // Connector Card Component
 const ConnectorCard = ({ slot, connectorType, price, status, currentType, capacity, selected, onPress }) => {
@@ -304,6 +306,13 @@ const EVChargingScreen = ({ navigation, route }) => {
     );
   }
 
+  const handleShareStation = (station) => {
+  const shareOptions = {
+    message: `EV charging station: ${station.name}\nAddress: ${station.address}\nAvailable ports: ${station.available}/${station.totalPorts}`,
+    title: 'EV Charging Station'
+  };
+  Share.share(shareOptions);
+};
   const tabs = ["Chargers", "Information"];
   const isConnectorAvailableForConnect = selectedConnector?.status === "Available";
   const isConnectorAvailableForBooking = selectedConnector &&
@@ -315,10 +324,19 @@ const EVChargingScreen = ({ navigation, route }) => {
   return (
     <View style={styles.container}>
       {/* Top Header */}
-      <View style={{ marginTop: h * 0.02, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
+      {/* <View style={{ marginTop: h * 0.02, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
         <BackArrow onPress={() => navigation.goBack()} />
         <Text style={{ fontSize: 18, fontWeight: 'bold', marginLeft: 8, color: pallette.black }}>Station Details</Text>
-      </View>
+      </View> */}
+      <Header
+        onback={() => navigation.goBack()}
+        active={1}
+        onSkip={() => {}}
+        skippable={false}
+        hastitle={true}
+        title={'Station Details'}
+      />
+
 
       <ScrollView 
         contentContainerStyle={styles.scrollContent}
@@ -337,7 +355,7 @@ const EVChargingScreen = ({ navigation, route }) => {
               <TouchableOpacity style={styles.iconButton}>
                 <Icon name="favorite-border" size={24} color={pallette.primary} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.iconButton}>
+              <TouchableOpacity style={styles.iconButton} onPress={()=> handleShareStation(transformedStation)}>
                 <Icon name="share" size={24} color={pallette.primary} />
               </TouchableOpacity>
             </View>
@@ -438,6 +456,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#fff",
+    paddingTop:24,
   },
     icon: {
     height: w * 0.05,

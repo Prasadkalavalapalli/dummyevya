@@ -1,23 +1,19 @@
 import RootScroll from '../../components/scroll-view';
 import Header from './header';
 import { useFocusEffect } from '@react-navigation/native';
-import React, { useContext, useEffect, useState, useCallback } from 'react';
+import React, { useContext, useState, useCallback } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
 
-import Banners from './banners';
 import CarList from './car-info-list';
 import MapSection from './map-section';
-import LinearGradient from 'react-native-linear-gradient';
 import { pallette } from '../../utils/pallette';
-import { Image, StyleSheet, Text, TouchableOpacity, View, InteractionManager } from 'react-native';
-import { h, w } from '../../constants/dimensions';
-import OnGoingBooking from './on-going-booking';
+import { StyleSheet, Text, View } from 'react-native';
 import { nav } from '../../helpers/common-functions';
 import strings from '../../utils/strings';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import axios from 'axios';
-import { AppContext } from '../../contexts/app-context';
+import { useAppContext } from '../../contexts/app-context';
 import FilterTabs from './FilterTabs';
 import HorizontalChargers from '../map/map-card';
+import { getUserDetails } from '../../redux/AuthSlice';
 
 // Memoize heavy components to prevent unnecessary re-renders
 const MemoizedCarList = React.memo(CarList);
@@ -26,43 +22,45 @@ const MemoizedFilterTabs = React.memo(FilterTabs);
 const MemoizedHorizontalChargers = React.memo(HorizontalChargers);
 
 const Home = ({ navigation }: any) => {
-  const context = useContext(AppContext);
-  const saveAll = context?.saveUserAndVehicles;
-  const [vehicles, setVehicles] = useState(context?.contextState?.vehicles || []);
-  const [banners] = useState([
-    require('../../assets/images/home/banner.png'),
-    require('../../assets/images/home/banner.png'),
-    require('../../assets/images/home/banner.png'),
-  ]);
+  const dispatch = useDispatch();
+  const { contextState } = useAppContext();
+  const { userId } = contextState;
+
+  // Get data from Redux store
+  const { vehicles, user, loading, userDataLoaded } = useSelector((state: any) => ({
+    vehicles: state.auth.vehicles,
+    user: state.auth.user,
+    loading: state.auth.loading,
+    userDataLoaded: state.auth.userDataLoaded
+  }));
+
   const [activevehicle, setActivevehicle] = useState(0);
 
   useFocusEffect(
     useCallback(() => {
-      fetchData();
-    }, [])
+      if (userId && (!user || Object.keys(user).length === 0)) {
+        console.log('Fetching user data for ID:', userId);
+        dispatch(getUserDetails(userId));
+      }
+    }, [userId, user, dispatch])
   );
 
-  const fetchData = async () => {
-    try {
-      const userId = context?.contextState?.userId;
-
-      const [evRes, userRes] = await Promise.all([
-        axios.get(`https://backend.chargeevya.com/api/mobile/myEV/${userId}`),
-        axios.get(`https://backend.chargeevya.com/api/mobile/userDetails/${userId}`),
-      ]);
-
-      if (evRes?.data?.success && userRes?.data?.success) {
-        // Run heavy state updates after interactions to avoid blocking scroll
-        InteractionManager.runAfterInteractions(() => {
-          const vehicleData = evRes.data.data.length > 5 ? evRes.data.data.slice(0, 5) : evRes.data.data;
-          setVehicles(vehicleData);
-          saveAll(vehicleData, userRes.data.data);
-        });
-      }
-    } catch (err) {
-      console.error('Error fetching data', err);
-    }
-  };
+  // Show loading state if data is being fetched
+  if (loading && !userDataLoaded) {
+    return (
+      <>
+        <Header
+          franchises={() => nav(navigation, strings.franchises, { franchises: [] })}
+          profile={() => nav(navigation, strings.account)}
+        />
+        <RootScroll>
+          <View style={styles.loadingContainer}>
+            <Text style={styles.loadingText}>Loading your data...</Text>
+          </View>
+        </RootScroll>
+      </>
+    );
+  }
 
   return (
     <>
@@ -71,7 +69,6 @@ const Home = ({ navigation }: any) => {
         profile={() => nav(navigation, strings.account)}
       />
       <RootScroll
-        // Optional: improve scroll performance
         scrollEventThrottle={16}
         removeClippedSubviews={true}
       >
@@ -83,10 +80,23 @@ const Home = ({ navigation }: any) => {
         />
         <MemoizedFilterTabs />
         <MemoizedMapSection moveToMaps={() => nav(navigation, strings.maptab)} />
-        <MemoizedHorizontalChargers />
+        {/* <MemoizedHorizontalChargers /> */}
       </RootScroll>
     </>
   );
 };
+
+const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  loadingText: {
+    fontSize: 16,
+    color: pallette.grey,
+  },
+});
+
 export default Home;
-  

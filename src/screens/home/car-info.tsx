@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
   carContainer: {
     backgroundColor: pallette.lightgrey,
     padding: h * 0.01,
-    marginVertical: h * 0.0,
+    // marginVertical: h * 0.0,
     borderRadius: w * 0.02,
     alignSelf: 'center',
     width: w * 0.95,
@@ -69,7 +69,7 @@ const styles = StyleSheet.create({
   },
   carInfo: {
     width: w * 0.4,
-    maxHeight: h * 0.18,
+    maxHeight: 120,
     justifyContent: 'space-around',
     paddingHorizontal: w * 0.02,
   },
@@ -77,6 +77,7 @@ const styles = StyleSheet.create({
     fontSize: adjust(12),
     color: pallette.grey,
     fontFamily: regular,
+    padding:0,
   },
   carName: {
     fontSize: adjust(14),

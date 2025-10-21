@@ -1,10 +1,8 @@
 
-
-
 const strings = {
     landing: 'Landing',
     onboarding: 'OnBoarding',
-    address: 'Address',
+    
     app: 'App',
     auth: 'Auth',
     login: 'Login',
@@ -41,6 +39,11 @@ const strings = {
     routescreen:"RouteScreen",
     feedbackcheckin:"FeedBackCheckIn",
     Vehiclepage:"vehicle page",
+    aboutevya:"AboutEvya",
+    privacypolicy:"PrivacyPolicy",
+    address: 'AddressScreen',
+    addmoney:"AddMoney",
+
 }
 
 export default strings;

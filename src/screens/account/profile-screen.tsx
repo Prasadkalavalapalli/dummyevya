@@ -7,17 +7,18 @@ import {
   TouchableOpacity,
   StyleSheet,
   TextInputProps,
-  Platform,
+  ActivityIndicator,
 } from 'react-native';
+import { useDispatch, useSelector } from 'react-redux';
 import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
 import {h, w} from '../../constants/dimensions';
 import {pallette} from '../../utils/pallette';
-import {adjust, getDeviceDetails} from '../../helpers/common-functions';
+import {adjust} from '../../helpers/common-functions';
 import {regular, semibold} from '../../utils/fonts';
-import strings from '../../utils/strings';
-import axios from 'axios';
 import Toast from 'react-native-toast-message';
+import { registerUser, updateProfile, getUserDetails } from '../../redux/AuthSlice';
+import { useAppContext } from '../../contexts/app-context';
 
 interface InputProps extends TextInputProps {
   label: string;
@@ -47,145 +48,143 @@ const InputField: React.FC<InputProps> = ({
 );
 
 const ProfileScreen: React.FC = ({navigation, route}: any) => {
-  const {userdetails} = route?.params || {};
-  console.log(userdetails);
-  
   const isEditMode = route?.params?.from === 'account';
+  const { mobileNumber: routeMobileNumber } = route.params || {};
+  const { contextState } = useAppContext();
+  const { userId } = contextState;
+  const dispatch = useDispatch();
+  
+  const { loading, error, mobileNumber: reduxMobileNumber, user } = useSelector((state: any) => state.auth);
 
-  const [name, setName] = useState<string>(userdetails?.fullname || '');
-  const [username, setUsername] = useState<string>(userdetails?.username || '');
-  const [email, setEmail] = useState<string>(userdetails?.email || '');
-  const [mobile, setMobile] = useState<string>(
-    userdetails?.mobileNumber
-      ? `+91 ${userdetails?.mobileNumber}`
-      : route?.params?.mobile
-      ? `${route?.params?.mobile}`
-      : '',
-  );
-  const [password, setPassword] = useState<string>('');
-  const [confirmpassword, setConfirmpassword] = useState<string>('');
-  const [address, setAddress] = useState<string>(
-    userdetails?.address?.[0]?.address || '',
-  );
-  const [city, setCity] = useState<string>(
-    userdetails?.address?.[0]?.city || '',
-  );
-  const [state, setState] = useState<string>(
-    userdetails?.address?.[0]?.country || '',
-  );
-  const [country, setCountry] = useState<string>(
-    userdetails?.address?.[0]?.state || 'India',
-  );
-  const [pincode, setPincode] = useState<string>(
-    userdetails?.address?.[0]?.zipCode || '',
-  );
-  const [deviceinfo, setDeviceInfo] = useState({});
+  const [username, setUsername] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [mobile, setMobile] = useState<string>('');
 
   useEffect(() => {
-    const fetchDeviceInfo = async () => {
-      const info = await getDeviceDetails();
-      setDeviceInfo(info);
-    };
-    fetchDeviceInfo();
-  }, []);
+    if (isEditMode && user) {
+      setUsername(user.username || '');
+      setEmail(user.email || '');
+      if (user.mobileNumber) {
+        setMobile(`+91 ${user.mobileNumber}`);
+      } else if (user.phone) {
+        setMobile(`+91 ${user.phone}`);
+      } else {
+        setMobile('');
+      }
+    } else {
+      const actualMobileNumber = routeMobileNumber || reduxMobileNumber;
+      if (actualMobileNumber) {
+        setMobile(`+91 ${actualMobileNumber}`);
+      }
+    }
+  }, [user, routeMobileNumber, reduxMobileNumber, isEditMode]);
+
+  useEffect(() => {
+    if (isEditMode && userId) {
+      dispatch(getUserDetails(userId));
+    }
+  }, [userId, isEditMode, dispatch]);
+
+  useEffect(() => {
+    if (error) {
+      Toast.show({type: 'error', text1: error});
+    }
+  }, [error]);
 
   const validateEmail = (email: string) => {
-    const re =
-      /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@(([^<>()[\]\\.,;:\s@"]+\.)+[^<>()[\]\\.,;:\s@"]{2,})$/i;
+    const re = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@(([^<>()[\]\\.,;:\s@"]+\.)+[^<>()[\]\\.,;:\s@"]{2,})$/i;
     return re.test(email);
   };
 
   const validateInputs = () => {
-    if (!name || name.length < 3) return 'Please enter a valid name';
-    if (!username || username.length < 3)
-      return 'Please enter a valid username';
-    if (!email || !validateEmail(email)) return 'Please enter a valid email';
-    if (!mobile || mobile.replace(/\D/g, '').length !== 12)
-      return 'Enter a valid 10-digit mobile number';
-    if (!isEditMode) {
-      if (!password || password.length < 8)
-        return 'Password must be at least 8 characters';
-      if (password !== confirmpassword) return 'Passwords do not match';
+    if (!username || username.length < 3) {
+      return 'Please enter a valid username (min 3 characters)';
     }
-    if (
-      !address ||
-      !city ||
-      !state ||
-      !country ||
-      !pincode ||
-      pincode.length !== 6
-    )
-      return 'Please complete all address fields correctly';
+    if (!email || !validateEmail(email)) {
+      return 'Please enter a valid email';
+    }
+    if (!mobile || mobile.replace(/\D/g, '').length !== 12) {
+      return 'Enter a valid 10-digit mobile number';
+    }
     return null;
   };
 
-  const handleRegister = async () => {
-    const error = validateInputs();
-    if (error) {
-      Toast.show({type: 'error', text1: error});
+  const handleRegister = () => {
+    const validationError = validateInputs();
+    if (validationError) {
+      Toast.show({type: 'error', text1: validationError});
       return;
     }
 
-    const obj = {
-      fullname: name,
-      username: username,
-      email: email,
-      mobileNumber: mobile.replace('+91 ', ''),
-      password: password,
-      confirmPassword: confirmpassword,
-      address: address,
-      city: city,
-      state: state,
-      country: country,
-      zipCode: pincode,
-      deviceDetails: deviceinfo,
-    };
+    const cleanMobileNumber = mobile.replace('+91', '').replace(/\s/g, '').trim();
 
-    try {
-      const response = await axios.post(
-        `https://backend.chargeevya.com/api/mobile/userRegistartion`,
-        obj,
-      );
-      console.log(response?.data);
+    if (isEditMode) {
+      if (!userId) {
+        Toast.show({type: 'error', text1: 'User ID not available for update'});
+        return;
+      }
 
-      if (response?.data?.success) {
-        Toast.show({type: 'success', text1: 'Registered successfully!'});
-        navigation.goBack();
-      } else {
-        Toast.show({
-          type: 'error',
-          text1: response?.data?.data?.message || 'Registration failed',
+      const profileData = {
+        userId: userId,
+        username: username.trim(),
+        email: email.trim().toLowerCase(),
+        mobileNumber: cleanMobileNumber,
+      };
+
+      dispatch(updateProfile(profileData))
+        .unwrap()
+        .then((response: any) => {
+          dispatch(getUserDetails(userId));
+          Toast.show({type: 'success', text1: 'Profile updated successfully!'});
+          navigation.goBack();
+        })
+        .catch((err: any) => {
+          Toast.show({type: 'error', text1: err?.message || 'Profile update failed'});
         });
-      }
-    } catch (err) {
-      if (err?.response) {
-        let errorVar = err?.response?.data;
-        console.log(errorVar);
-        Toast.show({
-          type: 'error',
-          text1: errorVar?.error_code?.toString(),
-          text2: errorVar?.message,
+    } else {
+      const registerData = {
+        username: username.trim(),
+        email: email.trim().toLowerCase(),
+        mobileNumber: cleanMobileNumber,
+        deviceDetails: {},
+      };
+
+      dispatch(registerUser(registerData))
+        .unwrap()
+        .then((response: any) => {
+          if (response.success) {
+            Toast.show({type: 'success', text1: 'Registration successful!'});
+            if (response.data?.userId) {
+              navigation.reset({
+                index: 0,
+                routes: [{ name: 'Home' }],
+              });
+            } else {
+              navigation.navigate('Login');
+            }
+          } else {
+           
+            throw new Error(response||error || 'Registration failed');
+          }
+        })
+        .catch((err: any) => {
+          console.log(err)
+          Toast.show({type: 'error', text1: err || 'Registration failed. Please try again.'});
         });
-      } else {
-        Toast.show({
-          type: 'error',
-          text1: 'An error occurred during registration',
-        });
-      }
     }
   };
 
   return (
     <RootScroll>
       <Header
-        skippable={isEditMode}
         onback={() => navigation.goBack()}
         active={1}
         onSkip={() => {}}
+        skippable={false}
+        hastitle={true}
+        title={isEditMode ? 'Edit Profile' : 'Registration'}
       />
       <View style={styles.container}>
-        <Text style={styles.title}>Your Profile</Text>
-
         <View style={styles.avatarContainer}>
           <Image
             source={require('../../assets/images/account/avatar.png')}
@@ -199,18 +198,25 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
           </TouchableOpacity>
         </View>
 
-        <InputField label="Full Name" value={name} onValueChange={setName} />
         <InputField
           label="Username"
           value={username}
           onValueChange={setUsername}
+          placeholder="Enter username"
+          autoCapitalize="none"
+          autoCorrect={false}
         />
+        
         <InputField
           label="Email"
           value={email}
           onValueChange={setEmail}
           keyboardType="email-address"
+          placeholder="Enter email"
+          autoCapitalize="none"
+          autoCorrect={false}
         />
+        
         <InputField
           label="Mobile"
           value={mobile}
@@ -218,49 +224,23 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
           placeholder="+91 Enter Phone Number"
           keyboardType="phone-pad"
           maxLength={14}
-        />
-        {!isEditMode && (
-          <InputField
-            label="Password"
-            value={password}
-            onValueChange={setPassword}
-            secureTextEntry
-          />
-        )}
-        {!isEditMode && (
-          <InputField
-            label="Confirm Password"
-            value={confirmpassword}
-            onValueChange={setConfirmpassword}
-            secureTextEntry
-          />
-        )}
-        <InputField
-          label="Address"
-          value={address}
-          onValueChange={setAddress}
-        />
-        <InputField label="City" value={city} onValueChange={setCity} />
-        <InputField label="State" value={state} onValueChange={setState} />
-        <InputField
-          label="Country"
-          value={country}
-          onValueChange={setCountry}
-        />
-        <InputField
-          label="Pincode"
-          value={pincode}
-          onValueChange={setPincode}
-          keyboardType="phone-pad"
-          maxLength={6}
+          editable={!isEditMode}
         />
 
         <TouchableOpacity
           onPress={handleRegister}
-          style={[styles.otpButton, {backgroundColor: pallette.primary}]}>
-          <Text style={styles.otpButtonText}>
-            {isEditMode ? 'Update Profile' : 'Register'}
-          </Text>
+          disabled={loading}
+          style={[
+            styles.otpButton, 
+            {backgroundColor: loading ? pallette.mediumgrey : pallette.primary}
+          ]}>
+          {loading ? (
+            <ActivityIndicator color={pallette.white} size="small" />
+          ) : (
+            <Text style={styles.otpButtonText}>
+              {isEditMode ? 'Update Profile' : 'Register'}
+            </Text>
+          )}
         </TouchableOpacity>
       </View>
       <Toast position="top" visibilityTime={3000} />

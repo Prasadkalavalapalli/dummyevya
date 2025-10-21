@@ -198,7 +198,7 @@ const MapsScreen = () => {
                 >
                   <View style={styles.markerContainer}>
                     <Image
-                      source={require('../../assets/images/evstation.png')}
+                      source={require('../../assets/images/chargers/hpcl.png')}
                       style={{
                         width: 40,
                         height: 50,

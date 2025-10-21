@@ -89,7 +89,7 @@ const StationsList = () => {
         <TouchableOpacity onPress={() => handleDirectionsPress(item)}>
           <View style={styles.distanceContainer}>
             <Image source={require('../../assets/images/icons/location.png')} style={styles.icon} />
-            <Text style={styles.distance}>12.6 km</Text>
+            <Text style={styles.distance}>Navigate</Text>
           </View>
         </TouchableOpacity>
       </View>

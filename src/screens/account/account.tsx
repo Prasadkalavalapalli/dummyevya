@@ -1,15 +1,17 @@
-import React, { useContext } from "react";
-import { View, Text, Image, TouchableOpacity, StyleSheet, FlatList } from "react-native";
+import React, { useEffect } from "react";
+import { View, Text, Image, TouchableOpacity, StyleSheet } from "react-native";
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
-import { ID, w } from "../../constants/dimensions";
+import { w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
 import { nav } from "../../helpers/common-functions";
 import strings from "../../utils/strings";
-import { AppContext } from "../../contexts/app-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { CommonActions } from "@react-navigation/native";
-
+import { useDispatch, useSelector } from 'react-redux';
+import { getUserDetails, logout } from '../../redux/AuthSlice';
+import { useAppContext } from '../../contexts/app-context';
+import { ID } from '../../constants/dimensions';
 
 interface MenuItem {
   id: string;
@@ -24,60 +26,174 @@ interface AccoutTabsProps {
 }
 
 const AccountTabs: React.FC<AccoutTabsProps> = ({navigation}) => {
-  const context = useContext(AppContext);
-  const logout = context?.logout;
+  const dispatch = useDispatch();
+  const { logout: contextLogout } = useAppContext();
+  
+  // ✅ Get all data from Redux only
+  const { user,  vehicles, address, account } = useSelector((state: any) => state.auth);
+const { contextState, } = useAppContext();
+    const { userId, } = contextState;
   const menuItems: MenuItem[] = [
-    { id: "1", title: "My Bookings", icon: "calendar-check", onPress: () => {} },
-    { id: "2", title: "Favourite Stations", icon: "heart", onPress: () => {},  gap: true},
-    { id: "3", title: "My Devices", icon: "car-alt", onPress: () => nav(navigation,strings.devices) },
-    { id: "4", title: "My Address", icon: "map-marker-alt", onPress: () => {}, gap: true },
-    { id: "5", title: "Profile", icon: "user-alt", onPress: () => nav(navigation,strings.profile,{userdetails: context?.contextState?.userdetails, from: 'account'}) },
-    { id: "6", title: "Payment Methods", icon: "credit-card", onPress: () => {}, gap: true },
-    { id: "7", title: "Help Center", icon: "headset", onPress: () => {} },
-    { id: "8", title: "Privacy Policy", icon: "clipboard-list", onPress: () => {} },
-    { id: "9", title: "About Evya", icon: "info-circle", onPress: () => {}, gap: true },
+    { 
+      id: "1", 
+      title: "My Bookings", 
+      icon: "calendar-check", 
+      onPress: () => nav(navigation, strings.mybookings) 
+    },
+    { 
+      id: "2", 
+      title: "Favourite Stations", 
+      icon: "heart", 
+      onPress: () => {},  
+      gap: true
+    },
+    { 
+      id: "3", 
+      title: "My Devices", 
+      icon: "car-alt", 
+      onPress: () => nav(navigation, strings.devices) 
+    },
+    { 
+      id: "4", 
+      title: "My Address", 
+      icon: "map-marker-alt", 
+      onPress: () => nav(navigation, strings.address)
+    },
+    { 
+      id: "5", 
+      title: "Profile", 
+      icon: "user-alt", 
+      onPress: () => nav(navigation, strings.profile, { from: 'account' }) 
+    },
+    { 
+      id: "6", 
+      title: "Payment Methods", 
+      icon: "credit-card", 
+      onPress: () => {}, 
+      gap: true 
+    },
+    { 
+      id: "7", 
+      title: "Help Center", 
+      icon: "headset", 
+      onPress: () => nav(navigation, strings.help) 
+    },
+    { 
+      id: "8", 
+      title: "Privacy Policy", 
+      icon: "clipboard-list", 
+      onPress: () => nav(navigation, strings.privacypolicy) 
+    },
+    { 
+      id: "9", 
+      title: "About Evya", 
+      icon: "info-circle", 
+      onPress: () => nav(navigation, strings.aboutevya), 
+      gap: true 
+    },
   ];
 
-  const removeUser = async () => {
-    await AsyncStorage.removeItem(ID);
-    logout()
-    navigation.dispatch(
-      CommonActions.reset({
-        index: 0,
-        routes: [{name: strings.landing}],
-      }),
-    );
+  console.log(userId)
+  useEffect(() => {
+    if (userId && (!user || Object.keys(user).length === 0)) {
+      console.log('Fetching user data for ID:', userId);
+      dispatch(getUserDetails(userId));
+    }
+  
+  }, [userId, user, dispatch]);
 
-  }
+  const handleLogout = async () => {
+    try {
+      // Clear async storage
+      await AsyncStorage.removeItem(ID);
+      
+      // Clear Redux state
+      dispatch(logout());
+      
+      // Clear Context state
+      await contextLogout();
+      
+      // Navigate to landing page
+      setTimeout(() => {
+        navigation.dispatch(
+          CommonActions.reset({
+            index: 0,
+            routes: [{name: strings.landing}],
+          }),
+        );
+      }, 100);
+      
+    } catch (error) {
+      console.error('Logout error:', error);
+      // Force navigation even if there's an error
+      navigation.dispatch(
+        CommonActions.reset({
+          index: 0,
+          routes: [{name: strings.landing}],
+        }),
+      );
+    }
+  };
+
+  // ✅ Simplified: Get display data from Redux only
+  const getDisplayData = () => {
+    if (!user) {
+      return { username: "Guest User", mobileNumber: "" };
+    }
+
+    const username = user.username || user.name || "Guest User";
+    const mobileNumber = user.mobileNumber || user.phone || "";
+
+    return { username, mobileNumber };
+  };
+
+  const { username, mobileNumber } = getDisplayData();
 
   return (
     <View style={styles.container}>
-      {/* User Profile Section */}
-      <TouchableOpacity style={styles.profileSection}>
-        <Image source={require('../../assets/images/account/avatar.png')} style={styles.profileImage} />
+      {/* Profile Section */}
+      <TouchableOpacity 
+        style={styles.profileSection} 
+        onPress={() => nav(navigation, strings.profile, { from: 'account' })}
+      >
+        <Image 
+          source={require('../../assets/images/account/avatar.png')} 
+          style={styles.profileImage} 
+        />
         <View style={styles.profileInfo}>
-          <Text style={styles.userName}>{context?.contextState?.userdetails?.fullname}</Text>
-          <Text style={styles.phoneNumber}>{context?.contextState?.userdetails?.mobileNumber}</Text>
+          <Text style={styles.userName}>{username}</Text>
+          <Text style={styles.phoneNumber}>
+            {mobileNumber ? `+91 ${mobileNumber}` : "Add phone number"}
+          </Text>
         </View>
         <Ionicons name="chevron-forward" size={20} color="#999" />
       </TouchableOpacity>
 
       {/* Menu List */}
-      <FlatList
-        data={menuItems}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={[styles.menuItem,{marginBottom: item.gap ? 20 : 0}]} onPress={item.onPress}>
-            <FontAwesome5 name={item.icon} size={18} color="#444" style={styles.menuIcon} />
+      <View style={styles.menuList}>
+        {menuItems.map((item) => (
+          <TouchableOpacity 
+            key={item.id} 
+            style={[
+              styles.menuItem, 
+              {marginBottom: item.gap ? 20 : 8}
+            ]} 
+            onPress={item.onPress}
+          >
+            <FontAwesome5 
+              name={item.icon} 
+              size={18} 
+              color="#444" 
+              style={styles.menuIcon} 
+            />
             <Text style={styles.menuText}>{item.title}</Text>
             <Ionicons name="chevron-forward" size={18} color="#999" />
           </TouchableOpacity>
-        )}
-        contentContainerStyle={styles.menuList}
-      />
+        ))}
+      </View>
 
       {/* Logout Button */}
-      <TouchableOpacity onPress={() => removeUser()} style={styles.logoutButton}>
+      <TouchableOpacity onPress={handleLogout} style={styles.logoutButton}>
         <Ionicons name="log-out-outline" size={18} color="#D9534F" />
         <Text style={styles.logoutText}>Logout</Text>
       </TouchableOpacity>
@@ -85,7 +201,7 @@ const AccountTabs: React.FC<AccoutTabsProps> = ({navigation}) => {
   );
 };
 
-// Styles
+// Styles (keep the same)
 const styles = StyleSheet.create({
   container: {
     flex: 1,

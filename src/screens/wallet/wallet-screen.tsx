@@ -7,8 +7,11 @@ import {pallette} from '../../utils/pallette';
 import {semibold} from '../../utils/fonts';
 import Header from '../../components/header-with-skip';
 import WalletAndTransactions from './wallet-card-and-transactions';
+import { useRoute } from '@react-navigation/native';
 
 const Wallet = ({navigation}: any) => {
+  const route = useRoute();
+  
   return (
     <RootScroll>
       <Header 
@@ -20,7 +23,7 @@ const Wallet = ({navigation}: any) => {
       skippable={false}
       hastitle={true}
       />
-      <WalletAndTransactions navigation={navigation}/>
+      <WalletAndTransactions navigation={navigation} route={route}/>
     </RootScroll>
   );
 };

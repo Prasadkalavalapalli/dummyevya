@@ -4,18 +4,20 @@ import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
 import ChargingStatus from './charging-status';
 import BackArrow from '../../extra/backarrow'; // adjust path
+import { useNavigation } from '@react-navigation/native';
 
 const Charging = () => {
+  const navigation=useNavigation();
   return (
     <RootScroll>
       <Header
-        onback={() => {}} // You can leave empty if BackArrow is inside Header
+        onback={() => navigation.goBack()} // You can leave empty if BackArrow is inside Header
         active={1}
         onSkip={() => {}}
         skippable={false}
         hastitle={true}
         title={'Charging'}
-        backComponent={<BackArrow />} // Pass BackArrow to header if header supports it
+
       />
       <ChargingStatus
         power={60}

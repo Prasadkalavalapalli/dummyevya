@@ -17,12 +17,11 @@ const Devices = ({navigation}: any) => {
     <RootScroll>
       <Header 
       title="My Devices"
-      hasback={false}
-      onback={() => navigation.goBack()}
-      active={1}
-      onSkip={() => {}}
-      skippable={false}
-      hastitle={true}
+     onback={() => navigation.goBack()} // You can leave empty if BackArrow is inside Header
+        active={1}
+        onSkip={() => {}}
+        skippable={false}
+        hastitle={true}
       />
       <TopTabs tabs={tabs} setSelected={setSelected} />
       {

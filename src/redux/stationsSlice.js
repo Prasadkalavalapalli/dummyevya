@@ -62,7 +62,7 @@ const stationsSlice = createSlice({
   extraReducers: (builder) => {
     builder
       .addCase(fetchStations.pending, (state) => {
-        state.loading = true;
+        // state.loading = true;
         state.error = null;
       })
       .addCase(fetchStations.fulfilled, (state, action) => {
