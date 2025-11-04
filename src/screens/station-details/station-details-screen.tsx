@@ -8,59 +8,161 @@ import {
   TouchableOpacity,
   FlatList,
   Linking,
-  Dimensions,
-  Share
+  Share,
+  Alert
 } from "react-native";
 import { h, w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
 import TopTabs from "../../components/top-tabs";
 import Icon from "react-native-vector-icons/MaterialIcons";
-import { bold, regular } from "../../utils/fonts";
-import BackArrow from "../../extra/backarrow";
+import { bold, regular, medium } from "../../utils/fonts";
 import Header from "../../components/header-with-skip";
 
-// Connector Card Component
-const ConnectorCard = ({ slot, connectorType, price, status, currentType, capacity, selected, onPress }) => {
-  const getStatusInfo = (status) => {
-    switch (status) {
-      case "Available":
-        return { bgColor: "#E6F4EA", textColor: "#4CAF50", text: "Available", headerBg: "#E6F4EA" };
-      case "In Use":
-        return { bgColor: "#FFF6E6", textColor: "#FF9800", text: "In Use", headerBg: "#FFF6E6" };
-      case "Inoperative":
-      case "Unavailable":
-        return { bgColor: "#F5F5F5", textColor: "#9E9E9E", text: "Inactive", headerBg: "#F5F5F5" };
-      default:
-        return { bgColor: "#F5F5F5", textColor: "#9E9E9E", text: status, headerBg: "#F5F5F5" };
-    }
+// =============================================================================
+// INTERFACE DEFINITIONS
+// =============================================================================
+
+/**
+ * Props for Connector Card Component
+ */
+interface ConnectorCardProps {
+  slot: string;
+  connectorType: string;
+  price: string;
+  status: string;
+  currentType: string;
+  capacity: string;
+  selected: any;
+  onPress: () => void;
+}
+
+/**
+ * Props for Charger Tab Component
+ */
+interface ChargerTabProps {
+  name: string;
+  isActive: boolean;
+  onPress: () => void;
+}
+
+/**
+ * Props for Contact Section Component
+ */
+interface ContactSectionProps {
+  station: any;
+}
+
+/**
+ * Props for Main EV Charging Screen Component
+ */
+interface EVChargingScreenProps {
+  navigation: any;
+  route: any;
+}
+
+// =============================================================================
+// STATUS CONFIGURATION
+// =============================================================================
+
+/**
+ * Configuration for different connector statuses
+ */
+const STATUS_CONFIG = {
+  Available: {
+    bgColor: pallette.secondary,
+    textColor: pallette.primary,
+    text: "Available",
+    headerBg: pallette.secondary
+  },
+  Charging: {
+    bgColor: "#FFF6E6",
+    textColor: pallette.gold,
+    text: "Charging",
+    headerBg: "#FFF6E6"
+  },
+  Reserved: {
+    bgColor: pallette.lightred,
+    textColor: pallette.red,
+    text: "Inactive",
+    headerBg: pallette.lightred
+  },
+  Unavailable: {
+    bgColor: pallette.lightgrey,
+    textColor: pallette.grey,
+    text: "Inactive",
+    headerBg: pallette.lightgrey
+  }
+};
+
+// =============================================================================
+// COMPONENT: CONNECTOR CARD
+// =============================================================================
+
+/**
+ * Displays individual connector information with status and details
+ */
+const ConnectorCard: React.FC<ConnectorCardProps> = ({
+  slot,
+  connectorType,
+  price,
+  status,
+  currentType,
+  capacity,
+  selected,
+  onPress,
+}) => {
+  const getStatusInfo = (status: string) => {
+    return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || {
+      bgColor: pallette.lightgrey,
+      textColor: pallette.grey,
+      text: status,
+      headerBg: pallette.lightgrey
+    };
   };
 
   const statusInfo = getStatusInfo(status);
   const isSelected = selected?.slot === slot;
+  const isDisabled = status !== "Available" && status !== "Charging" && status !== "Reserved";
 
   return (
     <TouchableOpacity
       onPress={onPress}
       activeOpacity={0.8}
-      disabled={status !== "Available" && status !== "In Use"}
+      disabled={isDisabled}
       style={[
         styles.connectorCard,
-        { borderColor: isSelected ? "#4CAF50" : "#E0E0E0", borderWidth: 1.5 },
-        (status === "Inoperative" || status === "Unavailable") && { opacity: 0.7 },
+        { 
+          borderColor: isSelected ? pallette.primary : pallette.mediumgrey, 
+          borderWidth: 1.5 
+        },
+        isDisabled && styles.disabledCard,
       ]}
     >
-      <View style={[styles.headerContainer, { backgroundColor: isSelected ? "#4CAF50" : statusInfo.headerBg }]}>
-        <Text style={[styles.slotText, { color: isSelected ? "#fff" : "#000" }]}>
-          {slot}{isSelected ? " • Selected" : ""}
+      <View style={[
+        styles.headerContainer, 
+        { backgroundColor: isSelected ? pallette.primary : statusInfo.headerBg }
+      ]}>
+        <Text style={[
+          styles.slotText, 
+          { color: isSelected ? pallette.white : pallette.black }
+        ]}>
+          {`Port ${slot}`}{isSelected ? " • Selected" : ""}
         </Text>
-        <Text style={[styles.statusText, { color: isSelected ? "#fff" : statusInfo.textColor }]}>
+        <Text style={[
+          styles.statusText, 
+          { color: isSelected ? pallette.white : statusInfo.textColor }
+        ]}>
           {statusInfo.text}
         </Text>
       </View>
 
       <View style={styles.detailsContainer}>
         <View style={styles.detailColumn}>
-          <Image source={require("../../assets/images/chargers/c1.png")} style={styles.connectorIcon} resizeMode="contain" />
+          <Image 
+            source={require("../../assets/images/chargers/c1.png")} 
+            style={styles.connectorIcon} 
+            resizeMode="contain" 
+          />
           <Text style={styles.detailValue}>{connectorType}</Text>
         </View>
         <View style={styles.separator} />
@@ -83,15 +185,39 @@ const ConnectorCard = ({ slot, connectorType, price, status, currentType, capaci
   );
 };
 
-// Charger Tab Component
-const ChargerTab = ({ name, isActive, onPress }) => (
-  <TouchableOpacity style={[styles.chargerTab, isActive && styles.chargerTabActive]} onPress={onPress}>
-    <Text style={[styles.chargerTabText, isActive && styles.chargerTabTextActive]}>{name}</Text>
+// =============================================================================
+// COMPONENT: CHARGER TAB
+// =============================================================================
+
+/**
+ * Individual charger selection tab component
+ */
+const ChargerTab: React.FC<ChargerTabProps> = ({ name, isActive, onPress }) => (
+  <TouchableOpacity 
+    style={[
+      styles.chargerTab, 
+      isActive && styles.chargerTabActive
+    ]} 
+    onPress={onPress}
+    activeOpacity={0.7}
+  >
+    <Text style={[
+      styles.chargerTabText, 
+      isActive && styles.chargerTabTextActive
+    ]}>
+      {name}
+    </Text>
   </TouchableOpacity>
 );
 
-// Amenities Section
-const AmenitiesSection = () => {
+// =============================================================================
+// COMPONENT: AMENITIES SECTION
+// =============================================================================
+
+/**
+ * Displays available amenities at the charging station
+ */
+const AmenitiesSection: React.FC = () => {
   const amenities = [
     { name: "Restrooms", icon: "wc" },
     { name: "Lounge", icon: "weekend" },
@@ -106,7 +232,7 @@ const AmenitiesSection = () => {
       <Text style={styles.sectionTitle}>Amenities</Text>
       <View style={styles.amenitiesGrid}>
         {amenities.map((amenity, index) => (
-          <View key={index} style={styles.amenityItem}>
+          <View key={`amenity-${index}`} style={styles.amenityItem}>
             <Icon name={amenity.icon} size={24} color={pallette.primary} />
             <Text style={styles.amenityText}>{amenity.name}</Text>
           </View>
@@ -116,9 +242,14 @@ const AmenitiesSection = () => {
   );
 };
 
-// Contact Section
-const ContactSection = ({ station }) => {
-  // Use the original station data for contact info
+// =============================================================================
+// COMPONENT: CONTACT SECTION
+// =============================================================================
+
+/**
+ * Displays station contact information and location details
+ */
+const ContactSection: React.FC<ContactSectionProps> = ({ station }) => {
   const contactData = station.originalData || station;
   
   return (
@@ -139,33 +270,43 @@ const ContactSection = ({ station }) => {
         <Icon name="phone" size={20} color={pallette.primary} />
         <View style={styles.contactText}>
           <Text style={styles.contactLabel}>Contact Details</Text>
-          <Text style={styles.contactValue}>{contactData.managerPhone || "Not available"}</Text>
-          <Text style={styles.contactValue}>{contactData.managerEmail || "Not available"}</Text>
+          <Text style={styles.contactValue}>
+            {contactData.managerPhone || "Not available"}
+          </Text>
+          <Text style={styles.contactValue}>
+            {contactData.managerEmail || "Not available"}
+          </Text>
         </View>
       </View>
     </View>
   );
 };
 
-const EVChargingScreen = ({ navigation, route }) => {
-  const [station, setStation] = useState(null);
-  const [selectedCharger, setSelectedCharger] = useState(null);
-  const [selectedConnector, setSelectedConnector] = useState(null);
-  const [activeTab, setActiveTab] = useState(0);
+// =============================================================================
+// MAIN COMPONENT: EV CHARGING SCREEN
+// =============================================================================
 
-  // Fixed data transformation function
-  const transformStationData = (stationData) => {
+/**
+ * Main screen for EV charging station details, connector selection and booking
+ */
+const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }) => {
+  const [station, setStation] = useState<any>(null);
+  const [selectedCharger, setSelectedCharger] = useState<any>(null);
+  const [selectedConnector, setSelectedConnector] = useState<any>(null);
+  const [activeTab, setActiveTab] = useState<number>(0);
+
+  /**
+   * Transforms raw station data into structured format for UI rendering
+   */
+  const transformStationData = (stationData: any) => {
     if (!stationData) return null;
     
-    console.log("🔄 Transforming station data:", stationData);
-    
-    // Use the originalData if available, otherwise use the main object
     const sourceData = stationData.originalData || stationData;
     
     return {
       id: sourceData.siteId || stationData.id,
       name: sourceData.siteName || stationData.name,
-      address: sourceData.locations?.[0]?.address || stationData.address || "Address not available",
+      address: sourceData.locations?.[0]?.address || stationData.address || "--",
       image: require("../../assets/images/chargingstation.png"),
       coordinates: {
         latitude: parseFloat(sourceData.locations?.[0]?.latitude) || stationData.coordinates?.latitude,
@@ -173,23 +314,23 @@ const EVChargingScreen = ({ navigation, route }) => {
       },
       available: stationData.available || sourceData.availablePorts || 0,
       totalPorts: stationData.totalPorts || sourceData.totalPorts || 0,
-      power: stationData.power || "Varies",
-      current_type: stationData.current_type || "AC/DC",
-      price: stationData.price || "N/A",
-      managerName: stationData.managerName || sourceData.managerName || "Not available",
-      managerEmail: stationData.managerEmail || sourceData.managerEmail || "Not available",
-      managerPhone: stationData.managerPhone || sourceData.managerPhone || "Not available",
-      chargers: (sourceData.stations || []).map((stationItem, index) => ({
+      power: stationData.power || "--",
+      current_type: stationData.current_type || "--",
+      price: stationData.price || "--",
+      managerName: stationData.managerName || sourceData.managerName || "---",
+      managerEmail: stationData.managerEmail || sourceData.managerEmail || "---",
+      managerPhone: stationData.managerPhone || sourceData.managerPhone || "---",
+      chargers: (sourceData.stations || []).map((stationItem: any, index: number) => ({
         name: stationItem.stationName || `Charger ${index + 1}`,
         stationId: stationItem.stationId,
-        status: stationItem.status || "Unknown",
-        connectors: (stationItem.ports || []).map((port, portIndex) => ({
-          slot: `Slot ${portIndex + 1}`,
-          connectorType: port.connectorType || "Unknown",
+        status: stationItem.status || "---",
+        connectors: (stationItem.ports || []).map((port: any, portIndex: number) => ({
+          slot: ` ${portIndex + 1}`,
+          connectorType: port.connectorType || "---",
           price: `₹${port.billingAmount || 0}/${port["billing units"] || "kWh"}`,
-          status: port.statusNotifications?.[0]?.status || "Unavailable",
-          currentType: port.powerType || stationItem["current Type"] || "AC/DC",
-          capacity: `${port["power capacity"] || "Varies"}kW`,
+          status: port.statusNotifications?.[0]?.status || "---",
+          currentType: port.powerType || stationItem["current Type"] || "---",
+          capacity: `${port["power capacity"] || "---"}kW`,
           portId: port.portId || portIndex,
           connectorName: port.connectorName || `Port-${portIndex + 1}`,
         }))
@@ -197,53 +338,29 @@ const EVChargingScreen = ({ navigation, route }) => {
     };
   };
 
-  // Process station data from route params
+  /**
+   * Processes station data from navigation parameters on component mount
+   */
   useEffect(() => {
-    console.log("🎯 Route params received:", route.params);
-    
-    if (route.params?.station) {
-  try {
-    const stationData = 
-      typeof route.params.station === "string"
-        ? JSON.parse(route.params.station)
-        : route.params.station;
-    console.log("📊 Processing station data from navigation");
-    setStation(stationData);
-  } catch (error) {
-    console.error("❌ Failed to parse station data:", error);
-  }
-}
-
-
-    // Handle deep links as fallback
-    const handleDeepLink = (event) => {
-      console.log("🔗 Deep link received:", event.url);
-      const url = event.url;
-      if (url) {
+    const processStationData = async () => {
+      if (route.params?.station) {
         try {
-          const queryString = url.split('?')[1];
-          const params = Object.fromEntries(new URLSearchParams(queryString));
-          if (params.station) {
-            const stationData = JSON.parse(decodeURIComponent(params.station));
-            setStation(stationData);
-          }
+          const stationData = typeof route.params.station === "string"
+            ? JSON.parse(route.params.station)
+            : route.params.station;
+          setStation(stationData);
         } catch (error) {
-          console.error("❌ Deep link parsing error:", error);
+          Alert.alert("Error", "Failed to load station data");
         }
       }
     };
 
-    const subscription = Linking.addEventListener('url', handleDeepLink);
-    
-    // Check initial URL
-    Linking.getInitialURL().then(url => {
-      if (url) handleDeepLink({ url });
-    });
-
-    return () => subscription.remove();
+    processStationData();
   }, [route.params]);
 
-  // Initialize selected charger when station data is available
+  /**
+   * Initializes selected charger when station data is loaded
+   */
   useEffect(() => {
     if (station) {
       const transformed = transformStationData(station);
@@ -254,7 +371,9 @@ const EVChargingScreen = ({ navigation, route }) => {
     }
   }, [station]);
 
-  // Reset when screen comes into focus
+  /**
+   * Resets selections when screen comes into focus
+   */
   useEffect(() => {
     const unsubscribe = navigation.addListener('focus', () => {
       if (station) {
@@ -266,68 +385,70 @@ const EVChargingScreen = ({ navigation, route }) => {
       setSelectedConnector(null);
       setActiveTab(0);
     });
+    
     return unsubscribe;
   }, [navigation, station, selectedCharger]);
 
-  const handleSelectConnector = (connector) => {
+  /**
+   * Handles connector selection with additional slot information
+   */
+  const handleSelectConnector = (connector: any) => {
     setSelectedConnector({ 
       ...connector, 
       fullSlot: `${selectedCharger?.name} - ${connector.slot}` 
     });
   };
 
+  /**
+   * Opens Google Maps for directions to the charging station
+   */
   const openGoogleMaps = () => {
     const transformed = transformStationData(station);
     if (transformed?.coordinates?.latitude && transformed?.coordinates?.longitude) {
       const url = `https://www.google.com/maps/dir/?api=1&destination=${transformed.coordinates.latitude},${transformed.coordinates.longitude}`;
       Linking.openURL(url);
     } else {
-      alert("Coordinates not available");
+      Alert.alert("Error", "Station coordinates not available");
     }
   };
 
-  // Early return if no station data
+  /**
+   * Shares station details via device sharing options
+   */
+  const handleShareStation = (stationData: any) => {
+    const shareOptions = {
+      message: `EV charging station: ${stationData.name}\nAddress: ${stationData.address}\nAvailable ports: ${stationData.available}/${stationData.totalPorts}`,
+      title: 'EV Charging Station'
+    };
+    Share.share(shareOptions);
+  };
+
+  // Early return for loading state
   if (!station) {
     return (
       <View style={styles.loadingContainer}>
-        <Text>Loading station data...</Text>
-        <Text>Checking for data from navigation...</Text>
+        <Text style={styles.loadingText}>Loading station data...</Text>
       </View>
     );
   }
 
-  // Transform the data for rendering
+  // Transform data for rendering
   const transformedStation = transformStationData(station);
   if (!transformedStation) {
     return (
       <View style={styles.loadingContainer}>
-        <Text>Error processing station data</Text>
+        <Text style={styles.errorText}>Error processing station data</Text>
       </View>
     );
   }
 
-  const handleShareStation = (station) => {
-  const shareOptions = {
-    message: `EV charging station: ${station.name}\nAddress: ${station.address}\nAvailable ports: ${station.available}/${station.totalPorts}`,
-    title: 'EV Charging Station'
-  };
-  Share.share(shareOptions);
-};
   const tabs = ["Chargers", "Information"];
   const isConnectorAvailableForConnect = selectedConnector?.status === "Available";
   const isConnectorAvailableForBooking = selectedConnector &&
-    (selectedConnector.status === "Available" || selectedConnector.status === "In Use");
-
-  console.log("✅ Rendering with station data:", transformedStation.name);
-  console.log("🔌 Chargers available:", transformedStation.chargers.length);
+    (selectedConnector.status === "Available" || selectedConnector.status === "Charging"|| selectedConnector.status === "Reserved");
 
   return (
     <View style={styles.container}>
-      {/* Top Header */}
-      {/* <View style={{ marginTop: h * 0.02, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 }}>
-        <BackArrow onPress={() => navigation.goBack()} />
-        <Text style={{ fontSize: 18, fontWeight: 'bold', marginLeft: 8, color: pallette.black }}>Station Details</Text>
-      </View> */}
       <Header
         onback={() => navigation.goBack()}
         active={1}
@@ -336,7 +457,6 @@ const EVChargingScreen = ({ navigation, route }) => {
         hastitle={true}
         title={'Station Details'}
       />
-
 
       <ScrollView 
         contentContainerStyle={styles.scrollContent}
@@ -350,18 +470,23 @@ const EVChargingScreen = ({ navigation, route }) => {
         {/* Station Info */}
         <View style={styles.stationInfo}>
           <View style={styles.stationHeader}>
-            <Text style={styles.stationName}>{transformedStation.name || "Charging Station"}</Text>
+            <Text style={styles.stationName}>
+              {transformedStation.name || "Charging Station"}
+            </Text>
             <View style={styles.actionIcons}>
               <TouchableOpacity style={styles.iconButton}>
                 <Icon name="favorite-border" size={24} color={pallette.primary} />
               </TouchableOpacity>
-              <TouchableOpacity style={styles.iconButton} onPress={()=> handleShareStation(transformedStation)}>
+              <TouchableOpacity 
+                style={styles.iconButton} 
+                onPress={() => handleShareStation(transformedStation)}
+              >
                 <Icon name="share" size={24} color={pallette.primary} />
               </TouchableOpacity>
             </View>
           </View>
           <View style={styles.addressContainer}>
-            <Icon name="location-on" size={16} color="#666" />
+            <Icon name="location-on" size={16} color={pallette.grey} />
             <Text style={styles.addressText}>{transformedStation.address}</Text>
           </View>
         </View>
@@ -371,14 +496,14 @@ const EVChargingScreen = ({ navigation, route }) => {
 
         {activeTab === 0 ? (
           <View style={styles.chargersContainer}>
-            {/* Charger Tabs - Horizontal Scroll */}
+            {/* Charger Tabs */}
             <ScrollView 
               horizontal 
               showsHorizontalScrollIndicator={false} 
               style={styles.chargerTabsContainer}
               contentContainerStyle={styles.chargerTabsContent}
             >
-              {transformedStation.chargers.map((charger, index) => (
+              {transformedStation.chargers.map((charger: any, index: number) => (
                 <ChargerTab
                   key={charger.stationId || index}
                   name={charger.name}
@@ -391,7 +516,7 @@ const EVChargingScreen = ({ navigation, route }) => {
               ))}
             </ScrollView>
 
-            {/* Connectors List - Using fixed height to avoid nested VirtualizedList warning */}
+            {/* Connectors List */}
             <View style={styles.connectorsSection}>
               <Text style={styles.sectionTitle}>Select a Connector</Text>
               <View style={styles.connectorsListContainer}>
@@ -400,7 +525,7 @@ const EVChargingScreen = ({ navigation, route }) => {
                   keyExtractor={(item, index) => `${item.portId}-${index}`}
                   renderItem={({ item }) => (
                     <ConnectorCard
-                      slot={item.slot}
+                      slot={`${item.slot}`}
                       connectorType={item.connectorType}
                       price={item.price}
                       status={item.status}
@@ -410,7 +535,7 @@ const EVChargingScreen = ({ navigation, route }) => {
                       onPress={() => handleSelectConnector(item)}
                     />
                   )}
-                  scrollEnabled={false} // Disable scrolling since it's in a ScrollView
+                  scrollEnabled={false}
                   showsVerticalScrollIndicator={false}
                 />
               </View>
@@ -427,62 +552,77 @@ const EVChargingScreen = ({ navigation, route }) => {
       {/* Action Bar */}
       <View style={styles.actionBar}>
         <TouchableOpacity
-          style={[styles.actionButton, styles.bookButton, !isConnectorAvailableForBooking && styles.disabledButton]}
+          style={[
+            styles.actionButton, 
+            styles.bookButton, 
+            !isConnectorAvailableForBooking && styles.disabledButton
+          ]}
           onPress={() => isConnectorAvailableForBooking && navigation.navigate("Book Charger", { 
             station: transformedStation, 
             connector: selectedConnector 
           })}
           disabled={!isConnectorAvailableForBooking}
         >
-          <Text style={[styles.bookButtonText, !isConnectorAvailableForBooking && styles.disabledButtonText]}>Book</Text>
+          <Text style={[
+            styles.bookButtonText, 
+            !isConnectorAvailableForBooking && styles.disabledButtonText
+          ]}>
+            Continue
+          </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.actionButton, styles.connectButton, !isConnectorAvailableForConnect && styles.disabledButton]}
+        {/* <TouchableOpacity
+          style={[
+            styles.actionButton, 
+            styles.connectButton, 
+            !isConnectorAvailableForConnect && styles.disabledButton
+          ]}
           onPress={() => isConnectorAvailableForConnect && navigation.navigate("Connect Charger", { 
             station: transformedStation, 
             connector: selectedConnector 
           })}
           disabled={!isConnectorAvailableForConnect}
         >
-          <Text style={[styles.connectButtonText, !isConnectorAvailableForConnect && styles.disabledButtonText]}>Connect</Text>
-        </TouchableOpacity>
+          <Text style={[
+            styles.connectButtonText, 
+            !isConnectorAvailableForConnect && styles.disabledButtonText
+          ]}>
+            Connect
+          </Text>
+        </TouchableOpacity> */}
       </View>
     </View>
   );
 };
 
+// =============================================================================
+// STYLES
+// =============================================================================
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
-    paddingTop:24,
+    backgroundColor: pallette.white,
+    paddingTop: 24,
   },
-    icon: {
-    height: w * 0.05,
-    width: w * 0.05,
-    resizeMode: 'contain'
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: pallette.white,
   },
-  distanceContainer: {
-    backgroundColor: pallette.primary,
-    paddingHorizontal: w * 0.2,
-    paddingVertical: w * 0.04,
-    borderRadius: w * 0.02,
-    flexDirection: 'row',
-    alignItems: 'center',
-    
-  },
-  distance: {
-    color: pallette.white,
+  loadingText: {
     fontSize: 16,
-    fontFamily: bold,
+    fontFamily: regular,
+    color: pallette.black,
+  },
+  errorText: {
+    fontSize: 16,
+    fontFamily: regular,
+    color: pallette.red,
   },
   scrollContent: {
     paddingBottom: 100,
-  },
-  row: {
-    justifyContent: "space-between",
-    marginBottom: 6,
   },
   stationImageContainer: {
     alignItems: "center",
@@ -494,8 +634,8 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
   },
   stationInfo: {
-  paddingHorizontal: 16, // left & right only
-},
+    paddingHorizontal: 16,
+  },
   stationHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -505,7 +645,7 @@ const styles = StyleSheet.create({
   stationName: {
     fontSize: 22,
     fontFamily: bold,
-    color: "#000",
+    color: pallette.black,
   },
   actionIcons: {
     flexDirection: "row",
@@ -519,7 +659,8 @@ const styles = StyleSheet.create({
   },
   addressText: {
     fontSize: 14,
-    color: "#666",
+    fontFamily: regular,
+    color: pallette.grey,
     marginLeft: 4,
   },
   chargersContainer: {
@@ -529,106 +670,38 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     marginBottom: 16,
   },
+  chargerTabsContent: {
+    paddingHorizontal: 8,
+  },
   chargerTab: {
     paddingHorizontal: 16,
     paddingVertical: 8,
     borderRadius: 20,
-    backgroundColor: "#f0f0f0",
+    backgroundColor: pallette.lightgrey,
     marginRight: 8,
   },
   chargerTabActive: {
     backgroundColor: pallette.primary,
   },
   chargerTabText: {
-    color: "#666",
-    fontWeight: "500",
+    color: pallette.grey,
+    fontFamily: medium,
   },
   chargerTabTextActive: {
-    color: "#fff",
+    color: pallette.white,
+    fontFamily: medium,
   },
   connectorsSection: {
     marginBottom: 16,
   },
+  connectorsListContainer: {
+    minHeight: 200,
+  },
   sectionTitle: {
     fontSize: 18,
     fontFamily: bold,
-    // marginBottom: 16,
-    color: "#000",
-  },
-  connectorHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 12,
-  },
-  slotText: {
-    fontSize: 16,
-    fontFamily: bold,
-    color: "#000",
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusText: {
-    color: "#fff",
-    fontSize: 12,
-    fontWeight: "bold",
-  },
-  connectorContent: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  connectorInfo: {
-    flex: 1,
-  },
-  connectorTypeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  connectorImage: {
-    width: 24,
-    height: 24,
-    marginRight: 8,
-  },
-  smallIcon: {
-    width: 16,
-    height: 16,
-    marginRight: 4,
-  },
-  connectorType: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: "#000",
-  },
-  connectorDetails: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  detailText: {
-    fontSize: 14,
-    color: "#666",
-    fontWeight: '500',
-  },
-  priceContainer: {
-    marginTop: 8,
-  },
-  price: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    color: pallette.primary,
-  },
-  selectedIndicator: {
-    marginLeft: 8,
+    color: pallette.black,
+    marginBottom: 16,
   },
   infoSection: {
     padding: 16,
@@ -649,7 +722,9 @@ const styles = StyleSheet.create({
   amenityText: {
     marginTop: 8,
     fontSize: 14,
+    fontFamily: regular,
     textAlign: "center",
+    color: pallette.black,
   },
   contactSection: {
     marginBottom: 24,
@@ -666,11 +741,12 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: bold,
     marginBottom: 4,
-    color: "#000",
+    color: pallette.black,
   },
   contactValue: {
     fontSize: 14,
-    color: "#666",
+    fontFamily: regular,
+    color: pallette.grey,
   },
   actionBar: {
     position: "absolute",
@@ -679,9 +755,9 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: "row",
     padding: 16,
-    backgroundColor: "#fff",
+    backgroundColor: pallette.white,
     borderTopWidth: 1,
-    borderTopColor: "#eee",
+    borderTopColor: pallette.mediumgrey,
   },
   actionButton: {
     flex: 1,
@@ -690,12 +766,41 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-    connectorCard: {
-    backgroundColor: "#fff",
+  bookButton: {
+    backgroundColor: pallette.white,
+    borderWidth: 1,
+    borderColor: pallette.primary,
+    marginRight: 12,
+  },
+  connectButton: {
+    backgroundColor: pallette.primary,
+  },
+  disabledButton: {
+    backgroundColor: pallette.mediumgrey,
+    borderColor: pallette.mediumgrey,
+  },
+  bookButtonText: {
+    color: pallette.primary,
+    fontSize: 16,
+    fontFamily: bold,
+  },
+  connectButtonText: {
+    color: pallette.white,
+    fontSize: 16,
+    fontFamily: bold,
+  },
+  disabledButtonText: {
+    color: pallette.grey,
+  },
+  connectorCard: {
+    backgroundColor: pallette.white,
     borderRadius: 12,
     margin: 6,
     flex: 1,
     overflow: "hidden",
+  },
+  disabledCard: {
+    opacity: 0.7,
   },
   headerContainer: {
     flexDirection: "row",
@@ -703,36 +808,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  // slotText: {
-  //   fontSize: 14,
-  //   fontWeight: "600",
-  // },
-  // statusText: {
-  //   fontSize: 14,
-  //   fontWeight: "600",
-  // },
-  connectorTypeContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    // paddingHorizontal: 16,
-    // marginTop: 12,
-    // marginBottom: 12,
+  slotText: {
+    fontSize: 14,
+    fontFamily: medium,
+  },
+  statusText: {
+    fontSize: 14,
+    fontFamily: medium,
   },
   connectorIcon: {
     width: 23,
     height: 23,
     marginRight: 8,
   },
-  connectorTypeText: {
-    fontSize: 18,
-    fontWeight: "600",
-    color: "#333",
-  },
   detailsContainer: {
     flexDirection: "row",
     alignItems: "center",
     borderTopWidth: 1,
-    borderTopColor: "#E0E0E0",
+    borderTopColor: pallette.mediumgrey,
     paddingVertical: 12,
     paddingHorizontal: 8,
   },
@@ -742,53 +835,20 @@ const styles = StyleSheet.create({
   },
   detailLabel: {
     fontSize: 12,
-    color: "#666",
+    fontFamily: regular,
+    color: pallette.grey,
     marginBottom: 4,
   },
   detailValue: {
     fontSize: 14,
-    fontWeight: "600",
-    color: "#000",
+    fontFamily: medium,
+    color: pallette.black,
   },
   separator: {
     width: 1,
     height: "100%",
-    backgroundColor: "#E0E0E0",
+    backgroundColor: pallette.mediumgrey,
   },
-
-  bookButton: {
-    backgroundColor: "#fff",
-    borderWidth: 1,
-    borderColor: pallette.primary,
-    marginRight: 12,
-  },
-  connectButton: {
-    backgroundColor: pallette.primary,
-  },
-  disabledButton: {
-    backgroundColor: "#ccc",
-    borderColor: "#ccc",
-  },
-  bookButtonText: {
-    color: pallette.primary,
-    fontSize: 16,
-    fontFamily: bold,
-  },
-  connectButtonText: {
-    color: "#fff",
-    fontSize: 16,
-    fontFamily: bold,
-  },
-  disabledButtonText: {
-    color: "#888",
-  },
-  selectedText: {
-    marginLeft: 4,
-    fontSize: 14,
-    fontWeight: "600",
-    color: "#4CAF50",
-  },
-  
 });
 
 export default EVChargingScreen;

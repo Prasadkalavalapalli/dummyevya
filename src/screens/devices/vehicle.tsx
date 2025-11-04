@@ -1,39 +1,54 @@
 import React from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
-import { pallette } from '../../utils/pallette';
+import { pallette, regular, semibold } from '../../utils/pallette';
 import { h, w } from '../../constants/dimensions';
 import { adjust } from '../../helpers/common-functions';
-import { regular, semibold } from '../../utils/fonts';
-import BackArrow from '../../extra/backarrow';
 import Header from '../../components/header-with-skip';
 import { useNavigation } from '@react-navigation/native';
 
-const VehicleScreen = ({ route }: any) => {
+interface VehicleScreenProps {
+  route: {
+    params: {
+      vehicle: {
+        model: string;
+        registrationNo: string;
+        battery?: string;
+        tracking?: string;
+        connectorType?: string;
+      };
+    };
+  };
+}
+
+const VehicleScreen: React.FC<VehicleScreenProps> = ({ route }) => {
   const { vehicle } = route.params;
-const navigation=useNavigation();
+  const navigation = useNavigation();
+
   return (
     <View style={styles.container}>
-      {/* Header */}
-       <Header
-        onback={() => navigation.goBack()} // You can leave empty if BackArrow is inside Header
-        active={1}
-        onSkip={() => {}}
-        skippable={false}
-        hastitle={true}
-        title={'Vehicle Details'}
-
+      {/* Header Component */}
+      <Header
+        onback={() => navigation.goBack()} // Back button functionality
+        active={1} // Indicates active header state (custom logic)
+        onSkip={() => {}} // Skip button callback, unused
+        skippable={false} // Disables skip
+        hastitle={true} // Show title
+        title="Vehicle Details" // Header title
       />
 
-      {/* Vehicle Info */}
+      {/* Vehicle Information */}
       <Text style={styles.vehicleName}>{vehicle?.model}</Text>
       <Text style={styles.vehicleNumber}>{vehicle?.registrationNo}</Text>
+
+      {/* Vehicle Image */}
       <Image
         source={require('../../assets/images/home/vehicle.png')}
         style={styles.carImage}
       />
 
-      {/* Battery & Remaining Cards */}
+      {/* Battery & Remaining Distance Info */}
       <View style={styles.infoRow}>
+        {/* Battery Card */}
         <View style={[styles.card, styles.batteryCard]}>
           <Image source={require('../../assets/images/home/battery.png')} style={styles.icon} />
           <Text style={styles.label}>Battery Level</Text>
@@ -41,6 +56,7 @@ const navigation=useNavigation();
           <Text style={styles.subText}>80 kW</Text>
         </View>
 
+        {/* Remaining Distance Card */}
         <View style={styles.card}>
           <Image source={require('../../assets/images/home/track.png')} style={styles.icon} />
           <Text style={styles.label}>Remaining</Text>
@@ -49,30 +65,60 @@ const navigation=useNavigation();
         </View>
       </View>
 
-      {/* Connector Info */}
+      {/* Connector Information */}
       <View style={styles.connectorCard}>
         <View style={styles.connectorTextBox}>
           <Text style={styles.label}>Connector</Text>
           <Text style={styles.value}>{vehicle?.connectorType || 'CCS2'}</Text>
           <Text style={styles.subText}>Max. 120kW</Text>
         </View>
-        <Image source={require('../../assets/images/devices/d3.png')} style={styles.connectorIcon} />
+        <Image
+          source={require('../../assets/images/devices/d3.png')}
+          style={styles.connectorIcon}
+        />
       </View>
     </View>
   );
 };
 
+export default VehicleScreen;
+
+// -------------------------
+// Styles
+// -------------------------
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', padding: 10 },
+  container: {
+    flex: 1,
+    backgroundColor: pallette.white,
+    padding: 10,
+    marginTop: 20,
+  },
 
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 15 },
-  headerTitle: { fontSize: adjust(18), fontFamily: semibold, marginLeft: 16, color: pallette.black },
+  vehicleName: {
+    fontSize: adjust(16),
+    fontFamily: semibold,
+    marginTop: 10,
+    color: pallette.black,
+    marginStart: 21,
+  },
+  vehicleNumber: {
+    fontSize: adjust(14),
+    color: pallette.grey,
+    fontFamily: regular,
+    marginStart: 21,
+  },
+  carImage: {
+    width: w * 0.8,
+    height: h * 0.25,
+    resizeMode: 'contain',
+    alignSelf: 'center',
+    marginVertical: 15,
+  },
 
-  vehicleName: { fontSize: adjust(16), fontFamily: semibold, marginTop: 10, color: pallette.black },
-  vehicleNumber: { fontSize: adjust(14), color: pallette.grey, fontFamily: regular },
-  carImage: { width: w * 0.8, height: h * 0.25, resizeMode: 'contain', alignSelf: 'center', marginVertical: 15 },
-
-  infoRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  infoRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
   card: {
     flex: 1,
     backgroundColor: pallette.lightgrey,
@@ -80,12 +126,14 @@ const styles = StyleSheet.create({
     padding: 15,
     borderRadius: 12,
     alignItems: 'center',
-    shadowColor: "#000",
+    shadowColor: pallette.black,
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
   },
-  batteryCard: { backgroundColor: '#DFF6E4' },
+  batteryCard: {
+    backgroundColor: '#DFF6E4', // Battery-specific background
+  },
 
   connectorCard: {
     flexDirection: 'row',
@@ -109,5 +157,3 @@ const styles = StyleSheet.create({
 
   icon: { width: 24, height: 24, resizeMode: 'contain', marginBottom: 8 },
 });
-
-export default VehicleScreen;

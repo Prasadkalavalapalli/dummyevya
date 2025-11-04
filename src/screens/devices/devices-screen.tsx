@@ -1,7 +1,7 @@
 import {StyleSheet, Text, View} from 'react-native';
 import React, { useState } from 'react';
 import RootScroll from '../../components/scroll-view';
-import {mainstyles} from '../../helpers/app-styles';
+
 import {adjust} from '../../helpers/common-functions';
 import {pallette} from '../../utils/pallette';
 import {semibold} from '../../utils/fonts';
@@ -10,7 +10,7 @@ import TopTabs from '../../components/top-tabs';
 import VehicleListScreen from './vehicle-list';
 import DeviceListScreen from './devices-list';
 
-const Devices = ({navigation}: any) => {
+const Devices: React.FC<{ navigation: any }> = ({ navigation }) => {
   const tabs = ['Vehicles','Chargers']
   const [selected, setSelected] = useState(tabs[0])
   return (
@@ -23,7 +23,10 @@ const Devices = ({navigation}: any) => {
         skippable={false}
         hastitle={true}
       />
-      <TopTabs tabs={tabs} setSelected={setSelected} />
+       <TopTabs
+        tabs={tabs}
+        onTabChange={(index) => setSelected(tabs[index])}
+      />
       {
         selected == tabs[0] ?
         <VehicleListScreen navigation={navigation}/>
@@ -40,6 +43,6 @@ const styles = StyleSheet.create({
   text: {
     fontSize: adjust(12),
     color: pallette.black,
-    fontFamily: semibold,
+    fontFamily:semibold,
   },
 });

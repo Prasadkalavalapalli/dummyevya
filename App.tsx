@@ -6,11 +6,18 @@ import { LocationProvider } from "./src/contexts/LocationContext";
 import RootNav from "./src/routes/root-navigation";
 import Toast from "react-native-toast-message";
 import { Provider } from "react-redux";
-import { store } from "./src/redux/store"; // 👈 make sure this file exists
+import { store } from "./src/redux/store"; 
+import { ChargingProvider } from "./src/contexts/ChargingContext";
+import { RefreshProvider } from "./src/contexts/RefreshContext";
+
+
 
 const App = () => {
   return (
+     
     <Provider store={store}> 
+    <RefreshProvider>
+     <ChargingProvider>
       <LocationProvider>
         <PaperProvider>
           <AppProvider>
@@ -19,8 +26,8 @@ const App = () => {
             <Toast />
           </AppProvider>
         </PaperProvider>
-      </LocationProvider>
-    </Provider>
+      </LocationProvider></ChargingProvider></RefreshProvider>
+    </Provider> 
   );
 };
 

@@ -13,15 +13,21 @@ import { nav } from "../../helpers/common-functions";
 import strings from "../../utils/strings";
 import StationsService from "../../axios/Apis";
 import { useAppContext } from "../../contexts/app-context";
+import ErrorMessage from "../../extra/errormessages";
+import { pallette } from "../../utils/pallette";
+import { bold, medium, regular, semibold } from "../../utils/fonts";
 
-const ScheduleCard = ({ item, onClick }: any) => (
-  <TouchableOpacity
-    onPress={() => {
-      console.log("Clicked booking:", item);
-      onClick(item);
-    }}
-    style={styles.card}
-  >
+/**
+ * ScheduleCard Component - Displays individual booking information card
+ */
+const ScheduleCard = ({
+  item,
+  onClick,
+}: {
+  item: any;
+  onClick: () => void;
+}) => (
+  <TouchableOpacity onPress={onClick} style={styles.card} activeOpacity={0.7}>
     <View style={styles.dateContainer}>
       <Text style={styles.dateText}>{item.date || "--"}</Text>
       <Text style={styles.monthText}>{item.month || ""}</Text>
@@ -38,158 +44,274 @@ const ScheduleCard = ({ item, onClick }: any) => (
   </TouchableOpacity>
 );
 
-const ScheduleList = ({ navigation, activeTab }: any) => {
-  const [loading, setLoading] = useState(false);
+/**
+ * ScheduleList Component - Main component that displays filtered bookings
+ */
+const ScheduleList = ({
+  navigation,
+  activeTabIndex,
+}: {
+  navigation: any;
+  activeTabIndex: number;
+}) => {
+  const [isLoading, setIsLoading] = useState<boolean>(false);
   const [bookings, setBookings] = useState<any[]>([]);
+  const [errorMessage, setErrorMessage] = useState<string>("");
+
   const { contextState } = useAppContext();
   const { userId } = contextState;
-  // const userId = 1146; // Replace with dynamic user ID if needed
 
-  const loadBookings = async () => {
-    setLoading(true);
-    try {
-      let response;
-      if (activeTab === "Upcoming") {
-        response = await StationsService.getUpcomingReservations(userId);
-      } else if (activeTab === "Completed") {
-        response = await StationsService.getCompletedReservations(userId);
-      } else {
-        response = await StationsService.getCancelledReservations(userId);
-      }
-
-      console.log("API Response:", response);
-
-      const list = (response?.data || []).map((b: any) => {
-        const startTime = b.startTime || b.startDateTime;
-        const endTime = b.endTime || b.expiryDateTime;
-
-        const formatted = formatSchedule(startTime, endTime);
-
-        return {
-          ...formatted,
-          reservationId: b.reservationId,
-          status: b.status,
-          id: b.id,
-        };
-      });
-
-      setBookings(list);
-    } catch (error) {
-      console.error("Error loading bookings:", error);
-    } finally {
-      setLoading(false);
+  const getApiEndpointByIndex = (index: number): Promise<any> => {
+    switch (index) {
+      case 0:
+        return StationsService.getUpcomingReservations(userId);
+      case 1:
+        return StationsService.getCompletedReservations(userId);
+      case 2:
+        return StationsService.getCancelledReservations(userId);
+      default:
+        return StationsService.getUpcomingReservations(userId);
     }
   };
 
-  useEffect(() => {
-    loadBookings();
-  }, [activeTab]);
+  const getDisplayNameByIndex = (index: number): string => {
+    switch (index) {
+      case 0:
+        return "upcoming";
+      case 1:
+        return "completed";
+      case 2:
+        return "cancelled";
+      default:
+        return "upcoming";
+    }
+  };
 
-  if (loading) {
-    return <ActivityIndicator size="large" style={{ marginTop: 40 }} />;
+  /**
+   * Converts ISO date string to readable 12-hour UTC time (no timezone conversion)
+   * Example: "2025-10-30T17:30:00.000+00:00" -> "5:30 PM"
+   */
+  const convertISOToDisplaySameTime = (isoString: string): string => {
+    if (!isoString) return "--";
+    const date = new Date(isoString);
+    if (isNaN(date.getTime())) return "--";
+
+    const hours = date.getUTCHours();
+    const minutes = date.getUTCMinutes();
+    const period = hours >= 12 ? "PM" : "AM";
+    const displayHour = hours % 12 === 0 ? 12 : hours % 12;
+
+    return `${displayHour}:${minutes.toString().padStart(2, "0")} ${period}`;
+  };
+
+  /**
+   * Formats start/end ISO timestamps to display (UTC time kept as-is)
+   */
+  const formatScheduleData = (start: string, end: string) => {
+    if (!start || !end)
+      return {
+        date: "--",
+        month: "--",
+        day: "--",
+        timeSlot: "--",
+        duration: "--",
+      };
+
+    const startDate = new Date(start);
+    const endDate = new Date(end);
+
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime()))
+      return {
+        date: "--",
+        month: "--",
+        day: "--",
+        timeSlot: "--",
+        duration: "--",
+      };
+
+    const date = startDate.getUTCDate().toString().padStart(2, "0");
+    const month = startDate.toLocaleString("default", { month: "short" });
+    const day = startDate.toLocaleString("default", { weekday: "long" });
+
+    const startTime = convertISOToDisplaySameTime(start);
+    const endTime = convertISOToDisplaySameTime(end);
+    const timeSlot = `${startTime} - ${endTime}`;
+
+    const durationMinutes = Math.round(
+      (endDate.getTime() - startDate.getTime()) / 60000
+    );
+    const duration = `${durationMinutes} mins`;
+
+    return { date, month, day, timeSlot, duration };
+  };
+
+  const fetchBookingsData = async (): Promise<void> => {
+    setIsLoading(true);
+    setErrorMessage("");
+
+    try {
+      const apiResponse = await getApiEndpointByIndex(activeTabIndex);
+
+      const formattedBookings = (apiResponse?.data || []).map(
+        (booking: any) => {
+          const startTime = booking.startTime || booking.startDateTime;
+          const endTime = booking.endTime || booking.expiryDateTime;
+          const formattedData = formatScheduleData(startTime, endTime);
+
+          return {
+            ...formattedData,
+            reservationId: booking.reservationId,
+            status: booking.status,
+            id: booking.id || booking.reservationId,
+            stationName: booking.stationName,
+            address: booking.address,
+          };
+        }
+      );
+
+      setBookings(formattedBookings);
+    } catch (error) {
+      setErrorMessage("Failed to load bookings. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const navigateToBookingDetails = (item: any): void => {
+    nav(navigation, strings.bookingdetails, {
+      reservationId: item.reservationId,
+    });
+  };
+
+  useEffect(() => {
+    fetchBookingsData();
+  }, [activeTabIndex]);
+
+  if (isLoading) {
+    return (
+      <View style={styles.centerContainer}>
+        <ActivityIndicator size="large" color={pallette.primary} />
+      </View>
+    );
   }
 
   return (
-    <FlatList
-      data={bookings}
-      keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
-      renderItem={({ item }) => (
-        <ScheduleCard
-          item={item}
-          onClick={() =>
-            nav(navigation, strings.bookingdetails, {
-              reservationId: item.reservationId,
-            })
-          }
-        />
-      )}
-      contentContainerStyle={styles.listContainer}
-      ListEmptyComponent={
-        <Text style={{ textAlign: "center", marginTop: 40, color: "#888" }}>
-          No {activeTab} bookings found
-        </Text>
-      }
-    />
+    <View style={styles.container}>
+      <ErrorMessage message={errorMessage} />
+
+      <FlatList
+        data={bookings}
+        keyExtractor={(item) => item.id?.toString() || Math.random().toString()}
+        renderItem={({ item }) => (
+          <ScheduleCard
+            item={item}
+            onClick={() => navigateToBookingDetails(item)}
+          />
+        )}
+        contentContainerStyle={
+          bookings.length === 0
+            ? styles.emptyListContainer
+            : styles.listContainer
+        }
+        ListEmptyComponent={
+          <Text style={styles.emptyText}>
+            No {getDisplayNameByIndex(activeTabIndex)} bookings found
+          </Text>
+        }
+        showsVerticalScrollIndicator={false}
+      />
+    </View>
   );
 };
 
-const formatSchedule = (start: string, end: string) => {
-  if (!start || !end)
-    return { date: "--", month: "--", day: "--", timeSlot: "--", duration: "--" };
-
-  const startDate = new Date(start);
-  const endDate = new Date(end);
-
-  const day = startDate.toLocaleDateString("en-US", { weekday: "long" });
-  const date = startDate.getDate().toString().padStart(2, "0");
-  const month = startDate.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
-
-  const options = { hour: "2-digit", minute: "2-digit" };
-  const timeSlot = `${startDate.toLocaleTimeString([], options)} - ${endDate.toLocaleTimeString(
-    [],
-    options
-  )}`;
-
-  const durationMins = Math.round((endDate.getTime() - startDate.getTime()) / 60000);
-  const duration = `${durationMins} mins`;
-
-  return { date, month, day, timeSlot, duration };
-};
-
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: pallette.white,
+  },
+  centerContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: pallette.white,
+  },
   listContainer: {
+    padding: 16,
+  },
+  emptyListContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
     padding: 16,
   },
   card: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: pallette.white,
     padding: 16,
     borderRadius: 10,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
+    shadowColor: pallette.black,
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
     marginBottom: 12,
   },
   dateContainer: {
-    backgroundColor: "#34A853",
+    backgroundColor: pallette.primary,
     borderRadius: 8,
     paddingVertical: h * 0.02,
     paddingHorizontal: 16,
     marginRight: 16,
     alignItems: "center",
+    minWidth: 60,
   },
   dayContainer: {
-    width: w * 0.6,
+    flex: 1,
+    marginRight: 12,
   },
   dateText: {
-    color: "#fff",
+    color: pallette.white,
     fontSize: 18,
-    fontWeight: "bold",
+    fontFamily: bold,
   },
   monthText: {
-    color: "#fff",
+    color: pallette.white,
     fontSize: 12,
+    fontFamily: regular,
+    marginTop: 2,
   },
   dayText: {
     fontSize: 18,
-    fontWeight: "600",
-    color: "#000",
+    fontFamily: semibold,
+    color: pallette.black,
+    marginBottom: 4,
   },
   timeText: {
     fontSize: 14,
-    color: "#666",
+    fontFamily: regular,
+    color: pallette.grey,
+    marginBottom: 2,
   },
   durationText: {
     fontSize: 12,
-    color: "#999",
+    fontFamily: regular,
+    color: pallette.mediumgrey,
   },
   icon: {
     height: w * 0.04,
     width: w * 0.04,
     resizeMode: "contain",
+  },
+  emptyText: {
+    textAlign: "center",
+    marginTop: 40,
+    color: pallette.grey,
+    fontSize: 16,
+    fontFamily: medium,
   },
 });
 

@@ -19,133 +19,124 @@ import { fetchStations } from '../../redux/stationsSlice';
 import ErrorMessage from '../../extra/errormessages';
 import AlertMessage from '../../extra/alertmessage';
 import EVChargingStations from '../map/map-card';
+import { bold, medium, regular } from '../../utils/fonts';
 
+/**
+ * MapSection Component - Main map view with charging stations and carousel
+ * Displays interactive map with station markers and horizontal station list
+ */
 const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
+  // Location context for current user location
   const {
     currentLocation,
     displayLocation,
     loading: locationLoading,
     error: locationError,
   } = useLocation();
+  
+  // Redux state for stations data
   const dispatch = useDispatch();
   const navigation = useNavigation();
   const { stations, loading: stationsLoading, error: stationsError } = useSelector(
     (state: any) => state.stations
   );
 
+  // Component state
   const [mapRegion, setMapRegion] = useState<any>(null);
   const [hoveredStation, setHoveredStation] = useState<any>(null);
   const [selectedStation, setSelectedStation] = useState<any>(null);
   const [isMapDragging, setIsMapDragging] = useState(false);
-  const [isReady, setIsReady] = useState(false);
 
+  // Refs for component instances and tracking
   const mapRef = useRef<MapView>(null);
   const carouselRef = useRef<any>(null);
   const lastFetchedRegion = useRef<any>(null);
   const isProgrammaticMove = useRef(false);
-  const regionChangeTimeout = useRef<NodeJS.Timeout>();
-  const syncTimeout = useRef<NodeJS.Timeout>();
 
-  // ✅ Initialize component with timeout to prevent stuck
-  useEffect(() => {
-    const initTimer = setTimeout(() => {
-      setIsReady(true);
-    }, 100);
-    
-    return () => {
-      clearTimeout(initTimer);
-      if (regionChangeTimeout.current) clearTimeout(regionChangeTimeout.current);
-      if (syncTimeout.current) clearTimeout(syncTimeout.current);
-    };
-  }, []);
-
-  // Helper: Distance in meters between two coordinates
+  /**
+   * Calculates distance between two geographic coordinates in meters
+   * Uses Haversine formula for accurate distance calculation
+   */
   const getDistanceInMeters = (region1: any, region2: any) => {
-    const R = 6371e3;
-    const φ1 = region1.latitude * Math.PI / 180;
-    const φ2 = region2.latitude * Math.PI / 180;
-    const Δφ = (region2.latitude - region1.latitude) * Math.PI / 180;
-    const Δλ = (region2.longitude - region1.longitude) * Math.PI / 180;
+    const earthRadius = 6371e3; // Earth radius in meters
+    const lat1Rad = region1.latitude * Math.PI / 180;
+    const lat2Rad = region2.latitude * Math.PI / 180;
+    const latDiff = (region2.latitude - region1.latitude) * Math.PI / 180;
+    const lonDiff = (region2.longitude - region1.longitude) * Math.PI / 180;
 
-    const a =
-      Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
-      Math.cos(φ1) * Math.cos(φ2) *
-      Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const haversine = Math.sin(latDiff / 2) * Math.sin(latDiff / 2) +
+      Math.cos(lat1Rad) * Math.cos(lat2Rad) *
+      Math.sin(lonDiff / 2) * Math.sin(lonDiff / 2);
+    const angularDistance = 2 * Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine));
 
-    return R * c;
+    return earthRadius * angularDistance;
   };
 
-  // ✅ FIXED: Initial region with proper conditions
+  /**
+   * Initializes map region based on user's current location
+   * Fetches nearby stations when location is available
+   */
   useEffect(() => {
-    if (currentLocation && isReady && !mapRegion) {
-      const region = {
+    if (currentLocation) {
+      const initialRegion = {
         latitude: currentLocation.latitude,
         longitude: currentLocation.longitude,
         latitudeDelta: 0.3,
         longitudeDelta: 0.2,
       };
-      setMapRegion(region);
-      lastFetchedRegion.current = region;
-      
-      // Delay API call to prevent blocking
-      setTimeout(() => {
-        dispatch(fetchStations({ location: currentLocation }));
-      }, 200);
+      setMapRegion(initialRegion);
+      lastFetchedRegion.current = initialRegion;
+      dispatch(fetchStations({ location: currentLocation }));
     }
-  }, [currentLocation, isReady, mapRegion, dispatch]);
+  }, [currentLocation]);
 
-  // ✅ FIXED: Track user drag start
+  /**
+   * Handles map region change start
+   * Sets dragging state to true when user interacts with map
+   */
   const handleRegionChange = useCallback(() => {
-    if (!isProgrammaticMove.current) {
-      setIsMapDragging(true);
-    }
+    setIsMapDragging(true);
   }, []);
 
-  // ✅ FIXED: Debounced region change complete
+  /**
+   * Handles map region change completion
+   * Fetches new stations only if user dragged significantly (>1km)
+   * Prevents unnecessary API calls during programmatic map moves
+   */
   const handleRegionChangeComplete = useCallback(
     (region: any) => {
-      // Clear any pending timeouts
-      if (regionChangeTimeout.current) {
-        clearTimeout(regionChangeTimeout.current);
-      }
-
       setMapRegion(region);
 
-      if (isProgrammaticMove.current) {
-        isProgrammaticMove.current = false;
-        return;
+      // Skip API call if move was programmatic
+      if (isProgrammaticMove.current) return;
+
+      if (isMapDragging) {
+        const shouldFetch = !lastFetchedRegion.current ||
+          getDistanceInMeters(region, lastFetchedRegion.current) > 1000;
+
+        if (shouldFetch) {
+          lastFetchedRegion.current = region;
+          dispatch(fetchStations({
+            location: {
+              latitude: region.latitude,
+              longitude: region.longitude,
+            },
+          }));
+        }
       }
 
-      // Debounce API calls
-      regionChangeTimeout.current = setTimeout(() => {
-        if (isMapDragging) {
-          const shouldFetch =
-            !lastFetchedRegion.current ||
-            getDistanceInMeters(region, lastFetchedRegion.current) > 1000;
-
-          if (shouldFetch) {
-            lastFetchedRegion.current = region;
-            dispatch(
-              fetchStations({
-                location: {
-                  latitude: region.latitude,
-                  longitude: region.longitude,
-                },
-              })
-            );
-          }
-        }
-        setIsMapDragging(false);
-      }, 800); // Increased debounce time
+      setIsMapDragging(false);
     },
     [dispatch, isMapDragging]
   );
 
-  // ✅ FIXED: Move to current location
+  /**
+   * Centers map on user's current location
+   * Resets station selection and zooms to detailed view
+   */
   const goToCurrentLocation = useCallback(() => {
     if (currentLocation && mapRef.current) {
-      const region = {
+      const currentRegion = {
         latitude: currentLocation.latitude,
         longitude: currentLocation.longitude,
         latitudeDelta: 0.02,
@@ -153,13 +144,18 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
       };
 
       isProgrammaticMove.current = true;
-      mapRef.current.animateToRegion(region, 1000);
-      setMapRegion(region);
-      lastFetchedRegion.current = region;
+      mapRef.current.animateToRegion(currentRegion, 1000);
+      setMapRegion(currentRegion);
+      lastFetchedRegion.current = currentRegion;
 
-      // Clear selections
+      // Clear station selections
       setHoveredStation(null);
       setSelectedStation(null);
+
+      // Reset programmatic move flag after animation
+      setTimeout(() => {
+        isProgrammaticMove.current = false;
+      }, 1100);
     } else {
       AlertMessage({
         title: 'Location Error',
@@ -169,46 +165,16 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
     }
   }, [currentLocation]);
 
-  // ✅ FIXED: Single source of truth for station selection
-  const syncMapToStation = useCallback((station: any, animate: boolean = true) => {
-    if (!station || !station.coordinates) return;
-
-    // Clear any pending sync
-    if (syncTimeout.current) {
-      clearTimeout(syncTimeout.current);
-    }
-
-    syncTimeout.current = setTimeout(() => {
-      if (mapRef.current) {
-        const region = {
-          latitude: station.coordinates.latitude,
-          longitude: station.coordinates.longitude,
-          latitudeDelta: 0.02,
-          longitudeDelta: 0.02,
-        };
-        
-        isProgrammaticMove.current = true;
-        if (animate) {
-          mapRef.current.animateToRegion(region, 500);
-        } else {
-          mapRef.current.animateToRegion(region, 1000);
-        }
-        setMapRegion(region);
-        lastFetchedRegion.current = region;
-      }
-    }, 50);
-  }, []);
-
-  // ✅ FIXED: Handle station marker press
+  /**
+   * Handles station marker press
+   * Selects station, scrolls carousel, and centers map on station
+   */
   const handleMarkerPress = useCallback(
     (station: any) => {
-      // Prevent re-triggering same station
-      if (selectedStation?.id === station.id) return;
-
       setHoveredStation(station);
       setSelectedStation(station);
 
-      // Sync carousel to this station
+      // Sync carousel to selected station
       if (carouselRef.current && stations.length > 0) {
         const stationIndex = stations.findIndex((s) => s.id === station.id);
         if (stationIndex !== -1) {
@@ -216,90 +182,122 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
         }
       }
 
-      // Sync map to station
-      syncMapToStation(station, true);
+      // Center map on selected station
+      if (mapRef.current && station.coordinates) {
+        const stationRegion = {
+          latitude: station.coordinates.latitude,
+          longitude: station.coordinates.longitude,
+          latitudeDelta: 0.02,
+          longitudeDelta: 0.02,
+        };
+        isProgrammaticMove.current = true;
+        mapRef.current.animateToRegion(stationRegion, 500);
+        lastFetchedRegion.current = stationRegion;
+        setTimeout(() => {
+          isProgrammaticMove.current = false;
+        }, 600);
+      }
     },
-    [stations, selectedStation, syncMapToStation]
+    [stations]
   );
 
-  // ✅ FIXED: Handle carousel scroll
+  /**
+   * Handles carousel scroll events
+   * Updates selected station and centers map when user scrolls carousel
+   */
   const handleCarouselScroll = useCallback((station: any) => {
-    if (!station || selectedStation?.id === station.id) return;
+    if (!station) return;
 
     setHoveredStation(station);
     setSelectedStation(station);
-    
-    // Sync map to station with smooth animation
-    syncMapToStation(station, false);
-  }, [selectedStation, syncMapToStation]);
 
-  // ✅ FIXED: Handle station select from carousel
+    // Center map on station from carousel
+    if (mapRef.current && station.coordinates) {
+      const stationRegion = {
+        latitude: station.coordinates.latitude,
+        longitude: station.coordinates.longitude,
+        latitudeDelta: 0.02,
+        longitudeDelta: 0.02,
+      };
+      isProgrammaticMove.current = true;
+      mapRef.current.animateToRegion(stationRegion, 1000);
+      lastFetchedRegion.current = stationRegion;
+      setTimeout(() => {
+        isProgrammaticMove.current = false;
+      }, 1100);
+    }
+  }, []);
+
+  /**
+   * Handles explicit station selection from carousel
+   * Used when user directly taps on a carousel card
+   */
   const handleStationSelect = useCallback((station: any) => {
-    if (selectedStation?.id === station.id) return;
-
     setHoveredStation(station);
     setSelectedStation(station);
-    
-    // Sync map to station
-    syncMapToStation(station, true);
-  }, [selectedStation, syncMapToStation]);
 
-  // ✅ FIXED: Optimized Charger Icon to prevent blinking
+    // Center map on selected station
+    if (mapRef.current && station.coordinates) {
+      const stationRegion = {
+        latitude: station.coordinates.latitude,
+        longitude: station.coordinates.longitude,
+        latitudeDelta: 0.02,
+        longitudeDelta: 0.02,
+      };
+      isProgrammaticMove.current = true;
+      mapRef.current.animateToRegion(stationRegion, 500);
+      lastFetchedRegion.current = stationRegion;
+      setTimeout(() => {
+        isProgrammaticMove.current = false;
+      }, 600);
+    }
+  }, []);
+
+  /**
+   * Memoized charger icon component
+   * Displays different icons based on station franchise
+   * Optimized to prevent unnecessary re-renders
+   */
   const ChargerIcon = React.memo(
     ({ site, isHovered }: { site: any; isHovered: boolean }) => {
-      const imageSource = React.useMemo(() => {
-        const name = (site?.siteName || site?.managerName || '').toLowerCase();
-        
-        if (name.includes('bpcl')) return require('../../assets/images/chargers/bpcl.png');
-        if (name.includes('hpcl')) return require('../../assets/images/chargers/hpcl.png');
-        if (name.includes('iocl') || name.includes('indian oil')) return require('../../assets/images/chargers/incl.png');
-        
-        return require('../../assets/images/evstation.png');
-      }, [site?.siteName, site?.managerName]);
+      const stationName = (site?.siteName || site?.managerName || '').toLowerCase();
+      let iconSource = require('../../assets/images/evstation.png');
+
+      if (stationName.includes('bpcl')) {
+        iconSource = require('../../assets/images/chargers/bpcl.png');
+      } else if (stationName.includes('hpcl')) {
+        iconSource = require('../../assets/images/chargers/hpcl.png');
+      } else if (stationName.includes('iocl') || stationName.includes('indian oil')) {
+        iconSource = require('../../assets/images/chargers/incl.png');
+      }
 
       return (
         <Image
-          source={imageSource}
+          source={iconSource}
           style={[
-            styles.chargerIcon, 
+            styles.chargerIcon,
             isHovered && styles.hoveredChargerIcon
           ]}
           resizeMode="contain"
-          fadeDuration={0} // Critical: prevents image fade animation
         />
-      );
-    },
-    // Custom comparison to prevent unnecessary re-renders
-    (prevProps, nextProps) => {
-      return (
-        prevProps.isHovered === nextProps.isHovered &&
-        prevProps.site?.id === nextProps.site?.id
       );
     }
   );
 
+  // Combined loading and error states
   const loading = locationLoading || stationsLoading;
   const error = locationError || stationsError;
 
-  // Show loading if not ready
-  if (!isReady) {
-    return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={pallette.primary} />
-        <Text style={styles.loadingText}>Initializing Map...</Text>
-      </View>
-    );
-  }
-
   return (
     <View style={styles.container}>
+      {/* Empty state message */}
       {stations.length === 0 && !loading && !error && (
         <ErrorMessage message="No charging stations found in your area" />
       )}
 
-      {/* Map Section */}
+      {/* Map Container */}
       <View style={styles.mapContainer}>
-        {mapRegion ? (
+        {mapRegion && (
           <MapView
             ref={mapRef}
             style={styles.map}
@@ -308,21 +306,14 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
             onRegionChangeComplete={handleRegionChangeComplete}
             showsUserLocation={false}
             showsMyLocationButton={false}
-            // Critical optimizations to prevent blinking and improve performance
             moveOnMarkerPress={false}
-            showsPointsOfInterest={false}
-            showsBuildings={false}
-            showsTraffic={false}
-            cacheEnabled={true}
-            loadingEnabled={true}
           >
-            {/* Current location marker */}
+            {/* Current Location Marker */}
             {currentLocation && (
               <Marker 
                 coordinate={currentLocation} 
                 title="Your Location" 
                 description={displayLocation}
-                tracksViewChanges={false} // Critical: stops blinking
               >
                 <View style={styles.currentLocationMarker}>
                   <View style={styles.locationPulse} />
@@ -331,10 +322,10 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
               </Marker>
             )}
 
-            {/* Station markers - Limited for performance */}
-            {stations.slice(0, 100).map((station: any) => (
+            {/* Station Markers */}
+            {stations.map((station: any) => (
               <Marker
-                key={`station-${station.id}`}
+                key={station.id}
                 coordinate={station.coordinates}
                 title={station.name}
                 description={`${station.available}/${station.totalPorts} available`}
@@ -342,8 +333,7 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
                   e.stopPropagation();
                   handleMarkerPress(station);
                 }}
-                tracksViewChanges={false} // Critical: stops blinking
-                stopPropagation={true}
+                tracksViewChanges={false}
               >
                 <View style={styles.chargerMarker}>
                   <ChargerIcon 
@@ -354,16 +344,18 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
                     style={[
                       styles.availabilityBadge,
                       {
-                        backgroundColor: station.available > 0 ? '#E6F4EA' : '#FFEBEB',
-                        borderColor: hoveredStation?.id === station.id ? pallette.primary : 'transparent',
-                        borderWidth: hoveredStation?.id === station.id ? 2 : 0,
+                        backgroundColor: station.available > 0 ? 
+                          pallette.lightprimary : pallette.lightred,
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.availabilityText,
-                        { color: station.available > 0 ? '#4CAF50' : '#F44336' },
+                        { 
+                          color: station.available > 0 ? 
+                            pallette.black : pallette.black,
+                        },
                       ]}
                     >
                       {station.available}/{station.totalPorts}
@@ -373,14 +365,9 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
               </Marker>
             ))}
           </MapView>
-        ) : (
-          <View style={styles.loaderOverlay}>
-            <ActivityIndicator size="large" color={pallette.primary} />
-            <Text style={styles.loadingText}>Loading Map...</Text>
-          </View>
         )}
 
-        {/* Loader overlay */}
+        {/* Loading Overlay */}
         {loading && (
           <View style={styles.loaderOverlay}>
             <ActivityIndicator size="large" color={pallette.primary} />
@@ -390,7 +377,7 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
           </View>
         )}
 
-        {/* Error overlay */}
+        {/* Error Overlay */}
         {error && (
           <View style={styles.loaderOverlay}>
             <ErrorMessage message={error} />
@@ -404,7 +391,7 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
         )}
       </View>
 
-      {/* Carousel Section */}
+      {/* Stations Carousel */}
       <View style={styles.carouselSection}>
         <EVChargingStations
           ref={carouselRef}
@@ -414,9 +401,12 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
         />
       </View>
 
-      {/* Action buttons */}
+      {/* Map Action Buttons */}
       <View style={styles.actionButtons}>
-        <TouchableOpacity style={styles.actionButton} onPress={goToCurrentLocation}>
+        <TouchableOpacity 
+          style={styles.actionButton} 
+          onPress={goToCurrentLocation}
+        >
           <Icon name="my-location" size={24} color={pallette.primary} />
         </TouchableOpacity>
         <TouchableOpacity
@@ -430,7 +420,10 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
         <TouchableOpacity
           style={styles.actionButton}
           onPress={() =>
-            navigation.navigate('WebViewScreen', { url: 'https://evyaapp-web.vercel.app/route', title: 'Route' })
+            navigation.navigate('WebViewScreen', { 
+              url: 'https://evyaapp-web.vercel.app/route', 
+              title: 'Route' 
+            })
           }
         >
           <Icon name="directions" size={24} color={pallette.primary} />
@@ -438,7 +431,10 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
         <TouchableOpacity
           style={styles.actionButton}
           onPress={() =>
-            navigation.navigate('WebViewScreen', { url: 'https://evyaapp-web.vercel.app/map', title: 'Map' })
+            navigation.navigate('WebViewScreen', { 
+              url: 'https://evyaapp-web.vercel.app/map', 
+              title: 'Map' 
+            })
           }
         >
           <Icon name="fullscreen" size={24} color={pallette.primary} />
@@ -451,12 +447,10 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
 export default MapSection;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, position: 'relative' },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: pallette.white,
+  container: { 
+    flex: 1, 
+    position: 'relative',
+    backgroundColor: pallette.background,
   },
   mapContainer: {
     height: h * 0.37,
@@ -464,18 +458,20 @@ const styles = StyleSheet.create({
     marginHorizontal: w * 0.025,
     borderRadius: w * 0.02,
     overflow: 'hidden',
+    backgroundColor: pallette.white,
   },
-  map: { flex: 1 },
+  map: { 
+    flex: 1 
+  },
   chargerMarker: { 
     alignItems: 'center', 
-    justifyContent: 'center',
-    transform: [{ scale: 1 }] // Prevents layout shifts
+    justifyContent: 'center' 
   },
   chargerIcon: { 
     width: 24, 
     height: 54, 
-    opacity: 0.8,
-    backgroundColor: 'transparent' // Prevents background flickering
+    resizeMode: 'contain', 
+    opacity: 0.8 
   },
   hoveredChargerIcon: { 
     opacity: 1, 
@@ -484,15 +480,14 @@ const styles = StyleSheet.create({
   availabilityBadge: { 
     borderRadius: 8, 
     paddingVertical: 2, 
-    paddingHorizontal: 4,
+    paddingHorizontal: 6,
     position: 'absolute', 
     bottom: -5, 
     minWidth: 30,
-    transform: [{ scale: 1 }] // Prevents layout shifts
   },
   availabilityText: { 
     fontSize: 10, 
-    fontWeight: 'bold', 
+    fontFamily: bold,
     textAlign: 'center' 
   },
   currentLocationMarker: { 
@@ -505,7 +500,7 @@ const styles = StyleSheet.create({
     borderRadius: 8, 
     backgroundColor: pallette.primary, 
     borderWidth: 3, 
-    borderColor: 'white', 
+    borderColor: pallette.white, 
     zIndex: 2 
   },
   locationPulse: { 
@@ -513,7 +508,7 @@ const styles = StyleSheet.create({
     width: 24, 
     height: 24, 
     borderRadius: 12, 
-    backgroundColor: pallette.primary + '40', 
+    backgroundColor: `${pallette.primary}40`, 
     zIndex: 1 
   },
   retryButton: { 
@@ -525,14 +520,14 @@ const styles = StyleSheet.create({
   },
   retryText: { 
     color: pallette.white, 
-    fontWeight: 'bold', 
+    fontFamily: bold, 
     fontSize: 14 
   },
   loadingText: { 
     marginTop: 12, 
     color: pallette.primary, 
     fontSize: 14, 
-    fontWeight: '500' 
+    fontFamily: medium 
   },
   actionButtons: { 
     position: 'absolute', 
@@ -550,15 +545,15 @@ const styles = StyleSheet.create({
     marginVertical: h * 0.008,
     shadowColor: pallette.black,
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.2,
     shadowRadius: 4,
-    elevation: 6,
+    elevation: 4,
   },
   loaderOverlay: { 
     ...StyleSheet.absoluteFillObject, 
     justifyContent: 'center', 
     alignItems: 'center', 
-    backgroundColor: 'rgba(255, 255, 255, 0.9)', 
+    backgroundColor: `${pallette.white}E6`, 
     zIndex: 100 
   },
   carouselSection: { 

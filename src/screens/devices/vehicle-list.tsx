@@ -10,12 +10,14 @@ import {
   Easing,
 } from "react-native";
 import { h, w } from "../../constants/dimensions";
-import { pallette } from "../../utils/pallette";
+import { pallette, semibold, bold } from "../../utils/pallette";
 import { nav } from "../../helpers/common-functions";
 import strings from "../../utils/strings";
-import { useSelector, useDispatch } from "react-redux";
-import { useNavigation } from "@react-navigation/native";
+import { useSelector } from "react-redux";
 
+/**
+ * Vehicle type interface
+ */
 interface Vehicle {
   id: string;
   make: string;
@@ -25,12 +27,15 @@ interface Vehicle {
   image: string;
 }
 
-const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({
-  item,
-  navigation,
-}) => {
+/**
+ * AnimatedCard Component
+ * - Handles individual vehicle card display
+ * - Includes press animation and navigation to Vehicle Details page
+ */
+const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({ item, navigation }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
+  /** Scale down card on press in */
   const onPressIn = () => {
     Animated.timing(scaleAnim, {
       toValue: 0.96,
@@ -40,6 +45,7 @@ const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({
     }).start();
   };
 
+  /** Scale back card on press out */
   const onPressOut = () => {
     Animated.timing(scaleAnim, {
       toValue: 1,
@@ -49,6 +55,7 @@ const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({
     }).start();
   };
 
+  /** Navigate to Vehicle Details screen */
   const handleNavigate = () => {
     navigation.navigate(strings.Vehiclepage, { vehicle: item });
   };
@@ -66,11 +73,11 @@ const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({
         />
         <View style={styles.vehicleInfo}>
           <Text style={styles.ownerText}>
-            {item?.make}{" "}
+            {item.make}{" "}
             {item.isPrimary && <Text style={styles.primaryText}>Primary</Text>}
           </Text>
-          <Text style={styles.vehicleName}>{item?.model}</Text>
-          <Text style={styles.vehicleNumber}>{item?.registrationNo}</Text>
+          <Text style={styles.vehicleName}>{item.model}</Text>
+          <Text style={styles.vehicleNumber}>{item.registrationNo}</Text>
         </View>
         <Text style={styles.arrow}>›</Text>
       </Animated.View>
@@ -78,12 +85,18 @@ const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({
   );
 };
 
+/**
+ * VehicleListScreen Component
+ * - Displays list of vehicles for the user
+ * - Provides button to add new vehicle
+ */
 const VehicleListScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const dispatch = useDispatch();
+  // Fetch vehicles from Redux store
   const { vehicles } = useSelector((state: any) => state.auth);
 
   return (
     <View style={styles.container}>
+      {/* Vehicle List */}
       <FlatList
         data={vehicles || []}
         keyExtractor={(item) => item.id}
@@ -92,6 +105,7 @@ const VehicleListScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
         showsVerticalScrollIndicator={false}
       />
 
+      {/* Add Vehicle Button */}
       <TouchableWithoutFeedback
         onPress={() => nav(navigation, strings.addvehicle, { from: "vehicles" })}
       >
@@ -103,11 +117,14 @@ const VehicleListScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   );
 };
 
-// ✨ Styles
+export default VehicleListScreen;
+
+// -------------------------------
+// Styles
+// -------------------------------
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FAFAFA",
     padding: 16,
   },
   listContainer: {
@@ -116,16 +133,12 @@ const styles = StyleSheet.create({
   vehicleCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: pallette.white,
     padding: 14,
     borderRadius: 14,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: "#E0E0E0",
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    borderColor: pallette.mediumgrey,
   },
   vehicleImage: {
     width: w * 0.2,
@@ -138,25 +151,27 @@ const styles = StyleSheet.create({
   },
   ownerText: {
     fontSize: 14,
-    color: "#333",
+    color: pallette.black,
+    fontFamily: semibold,
   },
   primaryText: {
     fontSize: 12,
     color: pallette.primary,
-    fontWeight: "600",
+    fontFamily: semibold,
   },
   vehicleName: {
     fontSize: 16,
-    fontWeight: "600",
-    color: "#111",
+    fontFamily: bold,
+    color: pallette.black,
   },
   vehicleNumber: {
     fontSize: 14,
-    color: "#777",
+    color: pallette.grey,
+    fontFamily: semibold,
   },
   arrow: {
     fontSize: 22,
-    color: "#999",
+    color: pallette.grey,
   },
   addButton: {
     borderWidth: 1.5,
@@ -167,8 +182,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     marginTop: 10,
-    backgroundColor: "#fff",
-    shadowColor: "#1CA96A",
+    backgroundColor: pallette.white,
+    shadowColor: pallette.primary,
     shadowOpacity: 0.2,
     shadowRadius: 6,
     elevation: 3,
@@ -176,8 +191,6 @@ const styles = StyleSheet.create({
   addButtonText: {
     color: pallette.primary,
     fontSize: 16,
-    fontWeight: "700",
+    fontFamily: bold,
   },
 });
-
-export default VehicleListScreen;

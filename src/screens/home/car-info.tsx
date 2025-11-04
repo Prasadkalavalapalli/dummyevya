@@ -1,31 +1,62 @@
 import React from 'react';
 import { Image, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
 import { pallette } from '../../utils/pallette';
 import { h, w } from '../../constants/dimensions';
 import { adjust } from '../../helpers/common-functions';
 import { regular, semibold } from '../../utils/fonts';
-import { useNavigation } from '@react-navigation/native';
 import strings from '../../utils/strings';
 
-const CarInfo = ({ info }: { info: any }) => {
+/**
+ * VehicleInfo interface defining the structure of vehicle information
+ */
+interface VehicleInfo {
+  connectorType?: string;
+  model?: string;
+  registrationNo?: string;
+  battery?: string;
+  tracking?: string;
+  [key: string]: any;
+}
+
+/**
+ * CarInfo Component Props interface
+ */
+interface CarInfoProps {
+  info: VehicleInfo;
+}
+
+/**
+ * CarInfo Component - Displays individual vehicle information card
+ * Shows vehicle details, status indicators, and navigation to vehicle details page
+ */
+const CarInfo = ({ info }: CarInfoProps) => {
   const navigation = useNavigation();
+
+  /**
+   * Handles navigation to vehicle details page
+   */
+  const navigateToVehicleDetails = (): void => {
+    navigation.navigate(strings.Vehiclepage, { vehicle: info });
+  };
 
   return (
     <TouchableOpacity
       style={styles.carContainer}
       activeOpacity={0.7}
-      onPress={() =>
-        navigation.navigate(strings.Vehiclepage, { vehicle: info })
-      }
+      onPress={navigateToVehicleDetails}
     >
-      <View style={styles.carInfo}>
-        <Text style={styles.officeText}>{info?.connectorType}</Text>
-        <View>
-          <Text numberOfLines={2} style={styles.carName}>
+      {/* Left Section: Vehicle Details */}
+      <View style={styles.detailsContainer}>
+        <Text style={styles.connectorTypeText}>{info?.connectorType}</Text>
+        
+        <View style={styles.vehicleTextContainer}>
+          <Text numberOfLines={2} style={styles.modelText}>
             {info?.model}
           </Text>
-          <Text style={styles.carNumber}>{info?.registrationNo}</Text>
+          <Text style={styles.registrationText}>{info?.registrationNo}</Text>
         </View>
+        
         <View style={styles.statusContainer}>
           <View style={styles.statusItem}>
             <Image
@@ -44,7 +75,8 @@ const CarInfo = ({ info }: { info: any }) => {
         </View>
       </View>
 
-      <View style={styles.carInfo}>
+      {/* Right Section: Vehicle Image */}
+      <View style={styles.imageContainer}>
         <Image
           source={require('../../assets/images/home/vehicle.png')}
           style={styles.carImage}
@@ -54,37 +86,49 @@ const CarInfo = ({ info }: { info: any }) => {
   );
 };
 
-export default CarInfo;
-
 const styles = StyleSheet.create({
   carContainer: {
     backgroundColor: pallette.lightgrey,
     padding: h * 0.01,
-    // marginVertical: h * 0.0,
+    marginBottom: h * 0.01,
     borderRadius: w * 0.02,
     alignSelf: 'center',
     width: w * 0.95,
     flexDirection: 'row',
     marginHorizontal: w * 0.025,
+    shadowColor: pallette.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  carInfo: {
+  detailsContainer: {
     width: w * 0.4,
-    maxHeight: 120,
+    maxHeight: h * 0.12,
     justifyContent: 'space-around',
     paddingHorizontal: w * 0.02,
   },
-  officeText: {
+  imageContainer: {
+    width: w * 0.4,
+    maxHeight: h * 0.12,
+    justifyContent: 'space-around',
+    paddingHorizontal: w * 0.02,
+  },
+  connectorTypeText: {
     fontSize: adjust(12),
     color: pallette.grey,
     fontFamily: regular,
-    padding:0,
+    padding: 0,
   },
-  carName: {
+  vehicleTextContainer: {
+    marginVertical: h * 0.005,
+  },
+  modelText: {
     fontSize: adjust(14),
     color: pallette.black,
     fontFamily: semibold,
   },
-  carNumber: {
+  registrationText: {
     fontSize: adjust(14),
     color: pallette.grey,
     fontFamily: regular,
@@ -112,7 +156,9 @@ const styles = StyleSheet.create({
   },
   carImage: {
     width: w * 0.45,
-    height: h * 0.2, // ✅ fixed syntax error
+    height: h * 0.2,
     resizeMode: 'contain',
   },
 });
+
+export default CarInfo;

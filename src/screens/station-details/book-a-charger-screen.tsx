@@ -6,212 +6,505 @@ import {
   ScrollView,
   TouchableOpacity,
   Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { h, w } from '../../constants/dimensions';
 import { pallette } from '../../utils/pallette';
 import { adjust } from '../../helpers/common-functions';
-import { bold, medium, semibold } from '../../utils/fonts';
-import BackArrow from '../../extra/backarrow';
-import Icon from 'react-native-vector-icons/MaterialIcons';
-import BookingSuccessPopup from '../../extra/BookingSuccessPopup';
+import { bold, medium, semibold, regular } from '../../utils/fonts';
 import Header from '../../components/header-with-skip';
+import ErrorMessage from '../../extra/errormessages';
+import BookingSuccessPopup from '../../extra/BookingSuccessPopup';
+import StationsService from '../../axios/Apis';
+import { useAppContext } from '../../contexts/app-context';
+import Icon from 'react-native-vector-icons/MaterialIcons';
+import AlertMessage from '../../extra/alertmessage';
+import { useSelector } from 'react-redux';
 
-const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
+/**
+ * Props for Book Charger Screen Component
+ */
+interface BookChargerScreenProps {
+  route: any;
+  navigation: any;
+}
+
+/**
+ * Time slot configuration constants
+ */
+const TIME_CONFIG = {
+  START_HOUR: 6,
+  END_HOUR: 22,
+  INTERVAL_MINUTES: 15,
+  COST_PER_MINUTE: 1,
+  AUTO_SCROLL_DELAY: 100
+};
+
+/**
+ * Default values for missing data
+ */
+const DEFAULT_VALUES = {
+  SITE_NAME: 'Unknown Site',
+  CONNECTOR_NAME: 'Connector details not available',
+  ADDRESS: 'Address not available',
+  CONNECTOR_TYPE: 'Unknown',
+  POWER_CAPACITY: 'Unknown',
+  PRICE: '₹0/kWh'
+};
+
+/**
+ * Generates time slots from configured start to end hours in specified intervals
+ */
+const generateTimeSlots = (): string[] => {
+  const times: string[] = [];
+  
+  for (let hour = TIME_CONFIG.START_HOUR; hour <= TIME_CONFIG.END_HOUR; hour++) {
+    for (let minute = 0; minute < 60; minute += TIME_CONFIG.INTERVAL_MINUTES) {
+      const period = hour >= 12 ? 'pm' : 'am';
+      const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
+      times.push(
+        `${displayHour}:${minute.toString().padStart(2, '0')} ${period}`
+      );
+    }
+  }
+  
+  return times;
+};
+
+/**
+ * Converts time string to minutes for sorting and calculations
+ */
+const convertTimeToMinutes = (time: string): number => {
+  const [timePart, ampm] = time.split(' ');
+  const [hours, minutes] = timePart.split(':').map(Number);
+  
+  let totalMinutes = hours * 60 + minutes;
+  
+  if (ampm === 'pm' && hours !== 12) totalMinutes += 12 * 60;
+  if (ampm === 'am' && hours === 12) totalMinutes -= 12 * 60;
+  
+  return totalMinutes;
+};
+
+/**
+ * Converts minutes back to formatted time string
+ */
+const convertMinutesToTimeString = (minutes: number): string => {
+  let hours = Math.floor(minutes / 60);
+  let mins = minutes % 60;
+  let ampm = 'am';
+  
+  if (hours >= 12) {
+    ampm = 'pm';
+    if (hours > 12) hours -= 12;
+  }
+  if (hours === 0) hours = 12;
+  
+  return `${hours}:${mins.toString().padStart(2, '0')} ${ampm}`;
+};
+
+/**
+ * Converts 12-hour time string to ISO format (2025-10-23T17:30:00.000Z)
+ */
+const convertToISOFormat = (timeString: string): string => {
+  const [timePart, period] = timeString.split(' ');
+  const [hours, minutes] = timePart.split(':').map(Number);
+  
+  // Create a date object for today in UTC
+  const today = new Date();
+  const year = today.getUTCFullYear();
+  const month = today.getUTCMonth();
+  const day = today.getUTCDate();
+  
+  // Convert to 24-hour format
+  let hour24 = hours;
+  if (period === 'pm' && hours !== 12) {
+    hour24 = hours + 12;
+  } else if (period === 'am' && hours === 12) {
+    hour24 = 0;
+  }
+  
+  // Create UTC date directly - no timezone conversion
+  const utcDate = new Date(Date.UTC(year, month, day, hour24, minutes, 0, 0));
+  
+  return utcDate.toISOString();
+};
+/**
+ * Converts ISO date string to display time format
+ */
+const convertISOToDisplayTime = (isoString: string): string => {
+  const date = new Date(isoString);
+  const hours = date.getHours();
+  const minutes = date.getMinutes();
+  const period = hours >= 12 ? 'pm' : 'am';
+  const displayHour = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
+  
+  return `${displayHour}:${minutes.toString().padStart(2, '0')} ${period}`;
+};
+
+/**
+ * Gets current time in the same format as time slots
+ */
+const getCurrentTimeSlot = (): string => {
+  const now = new Date();
+  const hours = now.getHours();
+  const minutes = now.getMinutes();
+  const period = hours >= 12 ? 'pm' : 'am';
+  const displayHour = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
+  
+  // Round down to the nearest TIME_CONFIG.INTERVAL_MINUTES
+  const roundedMinutes = Math.floor(minutes / TIME_CONFIG.INTERVAL_MINUTES) * TIME_CONFIG.INTERVAL_MINUTES;
+  
+  return `${displayHour}:${roundedMinutes.toString().padStart(2, '0')} ${period}`;
+};
+
+/**
+ * Checks if a time slot is in the past compared to current time
+ */
+const isTimeSlotInPast = (timeSlot: string): boolean => {
+  const currentTimeMinutes = convertTimeToMinutes(getCurrentTimeSlot());
+  const slotTimeMinutes = convertTimeToMinutes(timeSlot);
+  return slotTimeMinutes < currentTimeMinutes;
+};
+
+/**
+ * Screen for booking EV charger time slots with real-time availability
+ * Handles slot selection, reservation API calls, and success confirmation
+ */
+const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation }) => {
   const { station, connector } = route.params || {};
-  console.log(connector);
-  const siteName = station?.name || 'Unknown Site';
-  const connectorName = connector?.connectorName || 'Connector details not available';
-  const address = station?.address || 'Address not available';
-  const connectorType = connector?.connectorType|| 'Unknown';
-  const powerCapacity = connector?.currentType || 'Unknown';
-  const price = connector?.price || '₹0/kWh';
-  const portId = connector?.portId|| null;
-
+  
+  const { contextState } = useAppContext();
+  const { userId } = contextState;
+  
   const [selectedSlots, setSelectedSlots] = useState<string[]>([]);
   const [bookedSlots, setBookedSlots] = useState<string[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [showPopup, setShowPopup] = useState(false); 
-  const [bookingData, setBookingData] = useState<any>(null); // ✅ store booking details
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [showSuccessPopup, setShowSuccessPopup] = useState<boolean>(false);
+  const [bookingData, setBookingData] = useState<any>(null);
+  const [alertMessage, setAlertMessage] = useState<string>("");
+  const { mobileNumber,user } = useSelector((state: any) => state.auth);
   const scrollRef = useRef<ScrollView>(null);
+  const timeSlots = generateTimeSlots();
+  // Extract station and connector information with fallbacks
+  const siteName = station?.name || station?.siteName || DEFAULT_VALUES.SITE_NAME;
+  const connectorName = connector?.connectorName || DEFAULT_VALUES.CONNECTOR_NAME;
+  const address = station?.address || station?.locations?.[0]?.address || DEFAULT_VALUES.ADDRESS;
+  const connectorType = connector?.connectorType || DEFAULT_VALUES.CONNECTOR_TYPE;
+  const powerCapacity = connector?.currentType || connector?.powerType || DEFAULT_VALUES.POWER_CAPACITY;
+  const price = connector?.price || DEFAULT_VALUES.PRICE;
+  const portId = connector?.portId || null;
+  const stationId = station?.stationId || station?.chargers?.[0]?.stationId;
 
-  // Generate time slots from 6:00 AM to 10:00 PM in 15-minute intervals
-  const generateTimeSlots = () => {
-    const times = [];
-    for (let hour = 6; hour <= 22; hour++) {
-      for (let minute = 0; minute < 60; minute += 15) {
-        const period = hour >= 12 ? 'pm' : 'am';
-        const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
-        times.push(
-          `${displayHour}:${minute.toString().padStart(2, '0')} ${period}`
-        );
-      }
-    }
-    return times;
-  };
-
-  const times = generateTimeSlots();
-
-  // Convert timestamp to time string
-  const timestampToTimeString = (timestamp: number) => {
-    const date = new Date(timestamp);
-    const hours = date.getHours();
-    const minutes = date.getMinutes();
-    const period = hours >= 12 ? 'pm' : 'am';
-    const displayHour = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
-    return `${displayHour}:${minutes.toString().padStart(2, '0')} ${period}`;
-  };
-
+   
+  /**
+   * Fetches booked time slots from API and sets up initial UI state
+   */
   useEffect(() => {
-    const fetchBookedSlots = async () => {
+    const fetchBookedSlots = async (): Promise<void> => {
       try {
-        setLoading(true);
+        setIsLoading(true);
         
-        // Mock response
-        const mockResponse = {
-          portId: 213,
-          reservations: [
-            { startTime: 1753879597000, endTime: 1753883197000 }, 
-            { startTime: 1753886400000, endTime: 1753890000000 }, 
-            { startTime: 1753893600000, endTime: 1753897200000 }, 
-            { startTime: 1753894500000, endTime: 1753898100000 }, 
-            { startTime: 1753895400000, endTime: 1753899000000 }, 
-          ]
-        };
+        if (!portId) {
+          setBookedSlots([]);
+          return;
+        }
 
-        const booked = mockResponse.reservations.flatMap(res => {
-          const start = new Date(res.startTime);
-          const end = new Date(res.endTime);
-          const slots = [];
+        const response = await StationsService.getPortReservations(portId);
+        const reservations = response?.data || [];
+        console.log('Reservations:', reservations);
+        
+        const bookedSlotsList = reservations.flatMap((reservation: any) => {
+          const startTime = new Date(reservation.startTime);
+          const endTime = new Date(reservation.endTime);
+          const slots: string[] = [];
           
-          let current = new Date(start);
-          while (current < end) {
-            const hours = current.getHours();
-            const minutes = current.getMinutes();
+          console.log('Processing reservation:', {
+            startTime: reservation.startTime,
+            endTime: reservation.endTime,
+            localStart: startTime.toString(),
+            localEnd: endTime.toString()
+          });
+          
+          let currentTime = new Date(startTime);
+          
+          while (currentTime < endTime) {
+            // Use UTC hours to avoid timezone issues
+            const hours = currentTime.getUTCHours();
+            const minutes = currentTime.getUTCMinutes();
             const period = hours >= 12 ? 'pm' : 'am';
             const displayHour = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
             const timeString = `${displayHour}:${minutes.toString().padStart(2, '0')} ${period}`;
+            
+            console.log('Generated time slot:', timeString, 'from UTC:', hours, minutes);
+            
             slots.push(timeString);
-            current.setMinutes(current.getMinutes() + 15);
+            currentTime.setMinutes(currentTime.getMinutes() + TIME_CONFIG.INTERVAL_MINUTES);
           }
           return slots;
         });
 
-        setBookedSlots(booked);
+        console.log('Final booked slots:', bookedSlotsList);
+        setBookedSlots(bookedSlotsList);
 
-        // Auto-scroll
+        // Auto-scroll to current time for better user experience
         setTimeout(() => {
-          const nineAMIndex = times.findIndex(time => time === '9:00 am');
-          if (nineAMIndex !== -1 && scrollRef.current) {
-            const row = Math.floor(nineAMIndex / 4);
+          const currentTimeSlot = getCurrentTimeSlot();
+          const currentIndex = timeSlots.findIndex(time => time === currentTimeSlot);
+          if (currentIndex !== -1 && scrollRef.current) {
+            const row = Math.floor(currentIndex / 4);
             const scrollToY = row * 60;
             scrollRef.current.scrollTo({ y: scrollToY, animated: true });
           }
-        }, 100);
+        }, TIME_CONFIG.AUTO_SCROLL_DELAY);
 
       } catch (error) {
         console.error('Error fetching booked slots:', error);
-        Alert.alert('Error', 'Failed to load availability data');
+        setAlertMessage("Failed to load availability data");
       } finally {
-        setLoading(false);
+        setIsLoading(false);
       }
     };
 
     fetchBookedSlots();
   }, [portId]);
 
-  const convertToMinutes = (time: string) => {
-    const [hm, ampm] = time.split(' ');
-    let [hours, minutes] = hm.split(':').map(Number);
-    if (ampm === 'pm' && hours !== 12) hours += 12;
-    if (ampm === 'am' && hours === 12) hours = 0;
-    return hours * 60 + minutes;
-  };
 
-  const convertToTimeString = (minutes: number) => {
-    let hours = Math.floor(minutes / 60);
-    let mins = minutes % 60;
-    let ampm = 'am';
-    if (hours >= 12) {
-      ampm = 'pm';
-      if (hours > 12) hours -= 12;
+  /**
+ * Checks if selected slots form a continuous time period
+ */
+const areSlotsContinuous = (slots: string[]): boolean => {
+  if (slots.length <= 1) return true;
+  
+  const sortedSlots = [...slots].sort((a, b) => convertTimeToMinutes(a) - convertTimeToMinutes(b));
+  
+  for (let i = 1; i < sortedSlots.length; i++) {
+    const currentTime = convertTimeToMinutes(sortedSlots[i]);
+    const previousTime = convertTimeToMinutes(sortedSlots[i - 1]);
+    
+    if (currentTime - previousTime !== TIME_CONFIG.INTERVAL_MINUTES) {
+      return false;
     }
-    if (hours === 0) hours = 12;
-    return `${hours}:${mins.toString().padStart(2, '0')} ${ampm}`;
+  }
+  
+  return true;
+};
+
+
+  /**
+   * Checks if a time slot is already booked
+   */
+  const isTimeSlotBooked = (time: string): boolean => {
+    return bookedSlots.includes(time);
   };
 
-  const isTimeBooked = (time: string) => bookedSlots.includes(time);
+  /**
+   * Checks if a time slot is available for selection (not booked and not in past)
+   */
+  const isTimeSlotAvailable = (time: string): boolean => {
+    return !isTimeSlotBooked(time) && !isTimeSlotInPast(time);
+  };
 
-  const handleTimeSelection = (time: string) => {
-    if (isTimeBooked(time)) {
+  /**
+ * Handles time slot selection/deselection with validation for continuous slots
+ */
+/**
+ * Handles time slot selection/deselection with validation for continuous slots
+ */
+const handleTimeSlotSelection = (time: string): void => {
+  if (!isTimeSlotAvailable(time)) {
+    if (isTimeSlotBooked(time)) {
       Alert.alert('Slot Unavailable', 'This time slot is already booked.');
-      return;
+    } else if (isTimeSlotInPast(time)) {
+      Alert.alert('Invalid Time', 'Cannot select time slots that have already passed.');
     }
+    return;
+  }
 
-    if (selectedSlots.includes(time)) {
-      setSelectedSlots(selectedSlots.filter(t => t !== time));
+  setSelectedSlots(prevSelected => {
+    const isCurrentlySelected = prevSelected.includes(time);
+    
+    if (isCurrentlySelected) {
+      // Deselect the slot - clear error message when deselecting
+      setAlertMessage("");
+      return prevSelected.filter(t => t !== time);
     } else {
-      setSelectedSlots([...selectedSlots, time]);
+      // Add new slot and check if it's continuous
+      const newSelected = [...prevSelected, time];
+      const sortedNewSelected = newSelected.sort((a, b) => convertTimeToMinutes(a) - convertTimeToMinutes(b));
+      
+      // Check if the new selection is continuous
+      if (!areSlotsContinuous(sortedNewSelected)) {
+        setAlertMessage('Please select continuous time slots only. Gaps between slots are not allowed.');
+        return prevSelected; // Return previous state without the new slot
+      }
+      
+      // Clear any previous error message if selection is valid
+      setAlertMessage("");
+      
+      return sortedNewSelected;
     }
-  };
+  });
+};
+const handleConnectConfirmation = async (): Promise<void> => {
+  if (selectedSlots.length === 0) {
+    Alert.alert("Select a Slot", "Please select at least one slot before booking.");
+    return;
+  }
 
-  const sortedSelected = [...selectedSlots].sort(
-    (a, b) => convertToMinutes(a) - convertToMinutes(b)
-  );
+  try {
+    setIsLoading(true);
+    
+    const sortedSelectedSlots = [...selectedSlots].sort(
+      (a, b) => convertTimeToMinutes(a) - convertTimeToMinutes(b)
+    );
 
-  const durationMins = selectedSlots.length * 15;
-  const costPerMinute = 1; 
-  const totalCost = (durationMins * costPerMinute).toFixed(2);
+    const startTime = sortedSelectedSlots[0];
+    const endTime = convertMinutesToTimeString(
+      convertTimeToMinutes(sortedSelectedSlots[sortedSelectedSlots.length - 1]) + TIME_CONFIG.INTERVAL_MINUTES
+    );
 
-  const endTime =
-    sortedSelected.length > 0
-      ? convertToTimeString(convertToMinutes(sortedSelected[sortedSelected.length - 1]) + 15)
-      : 'End Time';
+    // Convert time strings to ISO format
+    const startTimeISO = convertToISOFormat(startTime);
+    const endTimeISO = convertToISOFormat(endTime);
 
-  const handleBooking = () => {
+    // Add this line - calculate durationMinutes
+    const durationMinutes = selectedSlots.length * TIME_CONFIG.INTERVAL_MINUTES;
+
+    const RemoteStartPayload = {
+      stationId: stationId,
+      portId: portId,
+      connectorId: connector?.slot || connector?.connectorId,
+      requestType: "RemoteStart",
+      idTag:user.mobileNumber ,
+      userId: userId,
+      startTime: startTimeISO,
+      expiryDateTime: endTimeISO,
+      durationMinutes: durationMinutes // Now this variable exists
+    };
+    
+    navigation.navigate("Connect Charger", { 
+      station: station, 
+      connector: connector,
+      payload: RemoteStartPayload,
+    });
+  } catch (error) {
+    setAlertMessage("Something went wrong. Please try again.");
+  } finally {
+    setIsLoading(false);
+  }
+};
+
+  /**
+   * Processes booking request and shows success popup on success
+   */
+  const handleBookingConfirmation = async (): Promise<void> => {
     if (selectedSlots.length === 0) {
       Alert.alert("Select a Slot", "Please select at least one slot before booking.");
       return;
     }
 
-    const bookingInfo = {
-      bookingId: Math.floor(Math.random() * 1000000).toString(),
-      day: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
-      date: new Date().toLocaleDateString(),
-      timeSlot: `${sortedSelected[0]} - ${endTime}`,
-      duration: `${durationMins} mins`,
-      stationName: siteName,
-      address: address,
-      connectorType: connectorType,
-      price: price,
-      powerLevel: powerCapacity,
-      totalCost: `₹${totalCost}`,
-    };
+    try {
+      setIsLoading(true);
+      
+      const sortedSelectedSlots = [...selectedSlots].sort(
+        (a, b) => convertTimeToMinutes(a) - convertTimeToMinutes(b)
+      );
 
-    setBookingData(bookingInfo);
-    setShowPopup(true);
+      const startTime = sortedSelectedSlots[0];
+      const endTime = convertMinutesToTimeString(
+        convertTimeToMinutes(sortedSelectedSlots[sortedSelectedSlots.length - 1]) + TIME_CONFIG.INTERVAL_MINUTES
+      );
+
+      // Convert time strings to ISO format
+      const startTimeISO = convertToISOFormat(startTime);
+      const endTimeISO = convertToISOFormat(endTime);
+
+      const reserveNowPayload = {
+        stationId: stationId,
+        portId: portId,
+        connectorId: connector?.slot || connector?.connectorId,
+        requestType: "ReserveNow",
+        idTag: user.mobileNumber ,
+        userId: userId,
+        startDate: startTimeISO,
+        endDate: endTimeISO
+      };
+
+      const response = await StationsService.occprequests(reserveNowPayload);
+
+      console.log(reserveNowPayload)
+      console.log(response.data)
+      
+      if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
+        const durationMinutes = selectedSlots.length * TIME_CONFIG.INTERVAL_MINUTES;
+        const totalCost = (durationMinutes * TIME_CONFIG.COST_PER_MINUTE).toFixed(2);
+        
+        const bookingInfo = {
+          bookingId: Math.floor(Math.random() * 1000000).toString(),
+          day: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+          date: new Date().toLocaleDateString(),
+          timeSlot: `${startTime} - ${endTime}`,
+          duration: `${durationMinutes} mins`,
+          stationName: siteName,
+          address: address,
+          connectorType: connectorType,
+          price: price,
+          powerLevel: powerCapacity,
+          totalCost: `₹${totalCost}`,
+        };
+
+        setBookingData(bookingInfo);
+        setShowSuccessPopup(true);
+        setAlertMessage("Your reservation has been confirmed successfully");
+      } else {
+        setAlertMessage(response.data?.message || "Failed to make reservation. Please try again.");
+      }
+
+    } catch (error) {
+      setAlertMessage("Something went wrong. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
-  if (loading) {
-    return (
-      <View style={[styles.screen, styles.centered]}>
-        <Text>Loading availability...</Text>
-      </View>
-    );
-  }
+  /**
+   * Handles success popup close and navigation
+   */
+  const handlePopupClose = (): void => {
+    setShowSuccessPopup(false);
+    setSelectedSlots([]);
+    navigation.goBack();
+  };
+
+  // Calculate derived values for display
+  const sortedSelectedSlots = [...selectedSlots].sort(
+    (a, b) => convertTimeToMinutes(a) - convertTimeToMinutes(b)
+  );
+
+  const durationMinutes = selectedSlots.length * TIME_CONFIG.INTERVAL_MINUTES;
+  const totalCost = (durationMinutes * TIME_CONFIG.COST_PER_MINUTE).toFixed(2);
+
+  const startTime = sortedSelectedSlots.length > 0 ? sortedSelectedSlots[0] : '';
+  const endTime = sortedSelectedSlots.length > 0
+    ? convertMinutesToTimeString(convertTimeToMinutes(sortedSelectedSlots[sortedSelectedSlots.length - 1]) + TIME_CONFIG.INTERVAL_MINUTES)
+    : 'End Time';
 
   return (
-    <View style={styles.screen}>
-     <Header
-        onback={() => navigation.goBack()} // You can leave empty if BackArrow is inside Header
+    <View style={styles.container}>
+      <Header
+        onback={() => navigation.goBack()}
         active={1}
         onSkip={() => {}}
         skippable={false}
         hastitle={true}
         title={'Book Charger'}
-
       />
 
-      {/* Station info card */}
+      {/* Error Message Display */}
+      {alertMessage ? <ErrorMessage message={alertMessage} /> : null}
+
+      {/* Station Information Card */}
       <View style={styles.stationCard}>
         <Text style={styles.stationName}>{siteName}</Text>
         <View style={styles.infoRow}>
@@ -223,33 +516,42 @@ const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
               <Text style={styles.costText}>{price}</Text>
             </View>
             <Text style={styles.addressText}>
-              <Icon name="location-on" size={14} color="#666" /> {address}
+              <Icon name="location-on" size={14} color={pallette.grey} /> {address}
             </Text>
           </View>
         </View>
       </View>
 
-      {/* Time selection */}
+      {/* Time Selection Section */}
       <View style={styles.timeSection}>
         <Text style={styles.sectionTitle}>Select Time Slot</Text>
 
-        <View style={styles.bookedInfo}>
-          <View style={styles.slotBookedIndicator} />
-          <Text style={styles.bookedInfoText}>Booked slots</Text>
-        </View>
+        {/* <View style={styles.availabilityInfo}>
+          <View style={styles.availabilityRow}>
+            <View style={[styles.availabilityIndicator, styles.availableIndicator]} />
+            <Text style={styles.availabilityText}>Available</Text>
+          </View>
+          <View style={styles.availabilityRow}>
+            <View style={[styles.availabilityIndicator, styles.bookedIndicator]} />
+            <Text style={styles.availabilityText}>Booked</Text>
+          </View>
+          <View style={styles.availabilityRow}>
+            <View style={[styles.availabilityIndicator, styles.pastTimeIndicator]} />
+            <Text style={styles.availabilityText}>Past Time</Text>
+          </View>
+        </View> */}
 
         <View style={styles.timeHeader}>
           <View style={styles.timeBox}>
             <Text style={styles.timeLabel}>Start Time</Text>
             <Text style={styles.timeValue}>
-              {sortedSelected[0] || '--:-- --'}
+              {startTime}
             </Text>
-         
           </View>
           <View style={styles.timeBox}>
             <Text style={styles.timeLabel}>Duration</Text>
             <Text style={styles.durationValue}>
-              {durationMins > 0 ? `${durationMins} Mins` : '--'}
+              {durationMinutes > 0 ? `${durationMinutes} Mins` : '--'}
             </Text>
           </View>
           <View style={styles.timeBox}>
@@ -264,31 +566,36 @@ const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.timeGrid}>
-            {times.map(time => {
-              const selected = selectedSlots.includes(time);
-              const booked = isTimeBooked(time);
+            {timeSlots.map(time => {
+              const isSelected = selectedSlots.includes(time);
+              const isBooked = isTimeSlotBooked(time);
+              const isPast = isTimeSlotInPast(time);
+              const isAvailable = isTimeSlotAvailable(time);
 
               return (
                 <TouchableOpacity
                   key={time}
-                  disabled={booked}
-                  onPress={() => handleTimeSelection(time)}
+                  disabled={!isAvailable}
+                  onPress={() => handleTimeSlotSelection(time)}
                   style={[
                     styles.timeSlot,
-                    selected && styles.selectedTimeSlot,
-                    booked && styles.bookedTimeSlot,
+                    isSelected && styles.selectedTimeSlot,
+                    isBooked && styles.bookedTimeSlot,
+                    isPast && styles.pastTimeSlot,
+                    !isAvailable && styles.disabledTimeSlot,
                   ]}
                 >
                   <Text
                     style={[
                       styles.timeSlotText,
-                      selected && styles.selectedTimeSlotText,
-                      booked && styles.bookedTimeSlotText,
+                      isSelected && styles.selectedTimeSlotText,
+                      isBooked && styles.bookedTimeSlotText,
+                      isPast && styles.pastTimeSlotText,
+                      !isAvailable && styles.disabledTimeSlotText,
                     ]}
                   >
                     {time}
                   </Text>
-                  {booked && <View style={styles.slotBookedIndicator} />}
                 </TouchableOpacity>
               );
             })}
@@ -296,7 +603,7 @@ const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
         </ScrollView>
       </View>
 
-      {/* Footer */}
+      {/* Footer Section */}
       <View style={styles.footer}>
         <View style={styles.priceContainer}>
           <Text style={styles.totalText}>Total Charging Cost</Text>
@@ -309,59 +616,109 @@ const BookChargerScreen: React.FC = ({ route, navigation }: any) => {
             <Text style={styles.detailsLink}>View cost breakdown</Text>
           </TouchableOpacity>
         </View>
-        
-        <TouchableOpacity
-          disabled={selectedSlots.length === 0}
-          onPress={handleBooking} // ✅ show popup instead of navigating
-          style={[
-            styles.bookButton,
-            selectedSlots.length === 0 && styles.bookButtonDisabled,
-          ]}
-        >
-          <Text style={styles.bookButtonText}>
-            {selectedSlots.length === 0 ? 'Select Time Slot' : 'Pay & Book Now'}
-          </Text>
-        </TouchableOpacity>
+        <View style={styles.actionBar}>
+          <TouchableOpacity
+            disabled={selectedSlots.length === 0 || isLoading}
+            onPress={handleBookingConfirmation}
+            style={[
+              styles.bookButton,
+              (selectedSlots.length === 0 || isLoading) && styles.bookButtonDisabled,
+            ]}
+          >
+            {isLoading ? (
+              <ActivityIndicator size="small" color={pallette.white} />
+            ) : (
+              <Text style={styles.bookButtonText}>
+                {selectedSlots.length === 0 ? 'Select Time Slot' : ' Book Now'}
+              </Text>
+            )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            disabled={selectedSlots.length === 0 || isLoading}
+            style={[
+              styles.connectButton,
+              (selectedSlots.length === 0 || isLoading) && styles.disabledButton,
+            ]}
+            onPress={handleConnectConfirmation}
+          >
+            <Text style={[
+              styles.connectButtonText,
+              (selectedSlots.length === 0 || isLoading) && styles.disabledButtonText
+            ]}>
+              Connect
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      {/* ✅ Popup */}
+      {/* Booking Success Popup */}
       <BookingSuccessPopup
-        visible={showPopup}
-        onClose={() => setShowPopup(false)}
+        visible={showSuccessPopup}
+        onClose={handlePopupClose}
         bookingData={bookingData}
       />
     </View>
   );
 };
 
+// =============================================================================
+// STYLES
+// =============================================================================
+
 const styles = StyleSheet.create({
-  screen: { 
+  container: { 
     flex: 1, 
     backgroundColor: pallette.white,
     padding: 16,
   },
-  centered: {
-    justifyContent: 'center',
-    alignItems: 'center',
+  actionBar: {
+    flexDirection: "row",
+    paddingTop: 16,
+    backgroundColor: pallette.white,
   },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-    marginTop: 10,
+  bookButton: {
+    flex: 1,
+    backgroundColor: pallette.primary,
+    paddingVertical: 16,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 8,
   },
-  headerTitle: {
-    fontSize: adjust(18),
+  connectButton: {
+    flex: 1,
+    backgroundColor: pallette.primary,
+    paddingVertical: 16,
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    marginLeft: 8,
+  },
+  disabledButton: {
+    backgroundColor: pallette.mediumgrey,
+  },
+  bookButtonDisabled: {
+    backgroundColor: pallette.mediumgrey,
+  },
+  bookButtonText: {
+    color: pallette.white,
+    fontSize: 16,
     fontFamily: bold,
-    color: pallette.black,
-    marginLeft: 12,
+  },
+  connectButtonText: {
+    color: pallette.white,
+    fontSize: 16,
+    fontFamily: bold,
+  },
+  disabledButtonText: {
+    color: pallette.grey,
   },
   stationCard: {
     backgroundColor: pallette.lightgrey,
     padding: 16,
     borderRadius: 12,
     marginBottom: 14,
-    shadowColor: '#000',
+    shadowColor: pallette.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
@@ -397,7 +754,8 @@ const styles = StyleSheet.create({
   },
   connectorType: {
     fontSize: adjust(13),
-    color: '#666',
+    fontFamily: regular,
+    color: pallette.grey,
     marginRight: 8,
   },
   costText: {
@@ -407,7 +765,8 @@ const styles = StyleSheet.create({
   },
   addressText: {
     fontSize: adjust(13),
-    color: '#666',
+    fontFamily: regular,
+    color: pallette.grey,
   },
   timeSection: {
     flex: 1,
@@ -418,21 +777,42 @@ const styles = StyleSheet.create({
     color: pallette.black,
     marginBottom: 10,
   },
-  bookedInfo: {
+  availabilityInfo: {
     flexDirection: 'row',
-    alignItems: 'center',
+    justifyContent: 'space-between',
     marginBottom: 12,
   },
-  bookedInfoText: {
-    fontSize: adjust(12),
-    color: '#666',
-    marginLeft: 6,
+  availabilityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  availabilityIndicator: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    marginRight: 4,
+  },
+  availableIndicator: {
+    backgroundColor: pallette.white,
+    borderWidth: 1,
+    borderColor: pallette.mediumgrey,
+  },
+  bookedIndicator: {
+    backgroundColor: pallette.red,
+  },
+  pastTimeIndicator: {
+    backgroundColor: pallette.mediumgrey,
+  },
+  availabilityText: {
+    fontSize: adjust(10),
+    fontFamily: regular,
+    color: pallette.grey,
   },
   timeHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     marginBottom: 20,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: pallette.lightgrey,
     padding: 16,
     borderRadius: 12,
   },
@@ -442,7 +822,8 @@ const styles = StyleSheet.create({
   },
   timeLabel: {
     fontSize: adjust(12),
-    color: '#666',
+    fontFamily: regular,
+    color: pallette.grey,
     marginBottom: 4,
   },
   timeValue: {
@@ -471,21 +852,26 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     backgroundColor: pallette.white,
     borderWidth: 1,
-    borderColor: '#e9ecef',
+    borderColor: pallette.mediumgrey,
     alignItems: 'center',
     justifyContent: 'center',
-    position: 'relative',
   },
   selectedTimeSlot: {
-    backgroundColor: pallette.primary + '20',
+    backgroundColor: pallette.secondary,
     borderColor: pallette.primary,
   },
   bookedTimeSlot: {
-    backgroundColor: '#f8d7da',
-    borderColor: '#f5c6cb',
+    backgroundColor: pallette.red,
+  },
+  pastTimeSlot: {
+    backgroundColor: pallette.mediumgrey,
+  },
+  disabledTimeSlot: {
+    opacity: 0.6,
   },
   timeSlotText: {
     fontSize: adjust(12),
+    fontFamily: regular,
     color: pallette.black,
   },
   selectedTimeSlotText: {
@@ -493,23 +879,21 @@ const styles = StyleSheet.create({
     fontFamily: semibold,
   },
   bookedTimeSlotText: {
-    color: '#721c24',
-    textDecorationLine: 'line-through',
+    color: pallette.white,
+    fontFamily: semibold,
   },
-  slotBookedIndicator: {
-    position: 'absolute',
-    top: 4,
-    right: 4,
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#dc3545',
+  pastTimeSlotText: {
+    color: pallette.grey,
+    fontFamily: regular,
+  },
+  disabledTimeSlotText: {
+    color: pallette.grey,
   },
   footer: {
     backgroundColor: pallette.white,
     paddingTop: 16,
     borderTopWidth: 1,
-    borderTopColor: '#e9ecef',
+    borderTopColor: pallette.mediumgrey,
   },
   priceContainer: {
     flexDirection: 'row',
@@ -519,6 +903,7 @@ const styles = StyleSheet.create({
   },
   totalText: {
     fontSize: adjust(16),
+    fontFamily: medium,
     color: pallette.black,
   },
   priceText: {
@@ -529,30 +914,17 @@ const styles = StyleSheet.create({
   termsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 16,
   },
   termsText: {
     fontSize: adjust(12),
-    color: '#6c757d',
+    fontFamily: regular,
+    color: pallette.grey,
   },
   detailsLink: {
     fontSize: adjust(12),
-    color: pallette.primary,
     fontFamily: medium,
-  },
-  bookButton: {
-    backgroundColor: pallette.primary,
-    padding: 10,
-    borderRadius: 12,
-    alignItems: 'center',
-  },
-  bookButtonDisabled: {
-    backgroundColor: '#6c757d',
-  },
-  bookButtonText: {
-    color: pallette.white,
-    fontSize: adjust(16),
-    fontFamily: bold,
+    color: pallette.primary,
   },
 });
 

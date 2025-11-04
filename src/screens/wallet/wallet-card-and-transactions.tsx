@@ -53,33 +53,29 @@ const WalletAndTransactions: React.FC<{ navigation: any; route: any }> = ({ navi
   const [loading, setLoading] = useState<boolean>(true);
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  // const userId = 1031; // replace with real user ID
-   const { contextState, } = useAppContext();
-    const { userId } = contextState;
-console.log(userId);
+  const { contextState, } = useAppContext();
+  const { userId } = contextState;
+
   const fetchData = async (showRefresh = false) => {
-    try {
-      if (showRefresh) {
-        setRefreshing(true);
-      } else {
-        setLoading(true);
-      }
+   try {
+      // Show loading or refresh indicator
+      showRefresh ? setRefreshing(true) : setLoading(true);
       setError(null);
 
-      console.log('🔄 Fetching wallet data...');
       const result = await StationsService.getCompleteWalletData(userId);
+
       
       if (result.success) {
-        console.log('✅ Wallet data fetched successfully');
+       
         setWalletData(result.wallet);
-        // Show latest 5 transactions
         setAllTransactions(result.transactions);
+        // Show latest 5 transactions
         setTransactions(result.transactions.slice(-5));
       } else {
         setError(result.message || 'Failed to load wallet data');
       }
     } catch (err) {
-      console.error('❌ Error fetching wallet data:', err);
+     
       setError('Failed to load data. Please try again.');
     } finally {
       setLoading(false);
@@ -95,50 +91,32 @@ console.log(userId);
   // Refresh when screen comes into focus
   useFocusEffect(
     React.useCallback(() => {
-      console.log('🎯 Screen focused, refreshing data...');
       fetchData();
     }, [])
   );
 
   // Refresh when route params change (from TopUpWallet)
-  useEffect(() => {
-    if (route.params?.refresh) {
-      console.log('🔄 Refreshing from TopUpWallet...');
+    useEffect(() => {
+    if (route.params?.refresh || route.params?.timestamp) {
       fetchData();
-      // Clear the refresh parameter
       navigation.setParams({ refresh: false });
-    }
-
-    if (route.params?.timestamp) {
-      console.log('🕒 Force refresh with timestamp...');
-      fetchData();
     }
   }, [route.params]);
 
   const handleRefresh = () => {
-    console.log('🔄 Manual refresh triggered...');
     fetchData(true);
   };
 
   const handleAddMoney = () => {
-    console.log('💰 Navigating to Add Money screen...');
     navigation.navigate(strings.addmoney, { 
-      // Pass callback to refresh when returning
-      onGoBack: () => {
-        console.log('🔄 Returning from Add Money, refreshing...');
-        fetchData();
-      }
+      onGoBack: () => fetchData()
     });
   };
 
   const handleViewAllTransactions = () => {
-    console.log('📊 Navigating to Recent Transactions...');
     navigation.navigate(strings.recenttransactions, { 
       transactions: allTransactions,
-      onGoBack: () => {
-        console.log('🔄 Returning from Transactions, refreshing...');
-        fetchData();
-      }
+      onGoBack: () => fetchData()
     });
   };
 

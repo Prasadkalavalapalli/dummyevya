@@ -1,32 +1,53 @@
 import React from "react";
-import { View, Text, FlatList, Image, TouchableOpacity, StyleSheet } from "react-native";
+import {
+  View,
+  Text,
+  FlatList,
+  Image,
+  TouchableOpacity,
+  StyleSheet,
+} from "react-native";
 import { h, w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
+import { semibold, regular } from "../../utils/fonts";
+import { adjust } from "../../helpers/common-functions";
 
+/**
+ * Device Interface
+ * Represents each charger or device in the list
+ */
 interface Device {
   id: string;
   owner: string;
   isPrimary?: boolean;
   name: string;
   numberPlate: string;
-  image: string;
+  image: any;
 }
-  
-const vehicles: Device[] = [
-  // { id: "1", owner: "Rohith", isPrimary: true, name: "TATA Nexon EV", numberPlate: "TS08EV9876", image: require('../../assets/images/devices/d3.png') },
-  // { id: "2", owner: "Geethika", name: "Ather 450 Apex", numberPlate: "AP28EV9876", image: require('../../assets/images/devices/d2.png') },
-  // { id: "3", owner: "My Comet", name: "MG Comet EV", numberPlate: "TS08EV3356", image: require('../../assets/images/devices/d1.png') },
-];
 
+/**
+ * Sample Device Data (Empty initially)
+ * Replace this with your API or Redux data later
+ */
+const vehicles: Device[] = [];
+
+/**
+ * Component: DeviceItem
+ * Renders each individual charger card
+ */
 const DeviceItem: React.FC<{ item: Device }> = ({ item }) => (
-  <View style={styles.vehicleCard}>
-    <Image source={item.image} style={styles.vehicleImage} />
-    <View style={styles.vehicleInfo}>
+  <View style={styles.deviceCard}>
+    <Image
+      source={item.image ? { uri: item.image } : require("../../assets/images/devices/d3.png")}
+      style={styles.deviceImage}
+    />
+    <View style={styles.deviceInfo}>
       <Text style={styles.ownerText}>
-        {item.owner} {item.isPrimary && <Text style={styles.primaryText}>Primary</Text>}
+        {item.owner}{" "}
+        {item.isPrimary && <Text style={styles.primaryText}>Primary</Text>}
       </Text>
-      <Text style={styles.vehicleName}>{item.name}</Text>
-      <Text style={styles.vehicleNumber}>{item.numberPlate}</Text>
+      <Text style={styles.deviceName}>{item.name}</Text>
+      <Text style={styles.deviceNumber}>{item.numberPlate}</Text>
     </View>
     <TouchableOpacity>
       <Text style={styles.arrow}>›</Text>
@@ -34,95 +55,157 @@ const DeviceItem: React.FC<{ item: Device }> = ({ item }) => (
   </View>
 );
 
-const DeviceListScreen: React.FC  = () => {
+/**
+ * Component: DeviceListScreen
+ * Displays list of chargers or "No chargers found" if empty
+ */
+const DeviceListScreen: React.FC = () => {
+  const hasDevices = vehicles.length > 0;
+
   return (
     <View style={styles.container}>
-      {/* Vehicle List */}
-      <FlatList
-        data={vehicles}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => <DeviceItem item={item} />}
-        contentContainerStyle={styles.listContainer}
-      />
+      {hasDevices ? (
+        <>
+          {/* Device List */}
+          <FlatList
+            data={vehicles}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => <DeviceItem item={item} />}
+            contentContainerStyle={styles.listContainer}
+            showsVerticalScrollIndicator={false}
+          />
 
-      {/* Add Vehicle Button */}
-      <TouchableOpacity style={styles.addButton}>
-        <Text style={styles.addButtonText}>+ Add Charger</Text>
-      </TouchableOpacity>
+          {/* Add Charger Button */}
+          <TouchableOpacity style={styles.addButton}>
+            <Text style={styles.addButtonText}>+ Add Charger</Text>
+          </TouchableOpacity>
+        </>
+      ) : (
+        // No Chargers Found State
+        <View style={styles.noDataContainer}>
+          <Image
+            source={require("../../assets/images/devices/d3.png")}
+            style={styles.noDataImage}
+          />
+          <Text style={styles.noDataText}>No chargers found</Text>
+
+          {/* Add Charger Button still visible */}
+          {/* <TouchableOpacity style={styles.addButton}>
+            <Text style={styles.addButtonText}>+ Add Charger</Text>
+          </TouchableOpacity> */}
+        </View>
+      )}
     </View>
   );
 };
 
-// Styles
+export default DeviceListScreen;
+
+/**
+ * ---------------------------
+ * STYLES
+ * ---------------------------
+ */
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#fff",
+    backgroundColor: pallette.white,
     padding: 16,
   },
   listContainer: {
     paddingBottom: 16,
   },
-  vehicleCard: {
+
+  /** Device Card */
+  deviceCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: pallette.white,
     padding: 14,
-    borderRadius: 10,
-    marginBottom: 8,
+    borderRadius: 12,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: "#eee",
-    shadowColor: "#000",
+    borderColor: pallette.mediumgrey,
+    shadowColor: pallette.black,
     shadowOpacity: 0.1,
     shadowRadius: 4,
-    elevation: 2,
+    elevation: 3,
   },
-  vehicleImage: {
-    width: w * 0.2,
+  deviceImage: {
+    width: w * 0.18,
     height: h * 0.07,
     resizeMode: "contain",
     marginRight: 12,
   },
-  vehicleInfo: {
+  deviceInfo: {
     flex: 1,
   },
   ownerText: {
-    fontSize: 14,
-    color: "#444",
+    fontSize: adjust(12),
+    color: pallette.black,
+    fontFamily: regular,
   },
   primaryText: {
-    fontSize: 12,
-    color: "#1CA96A",
-    fontWeight: "600",
+    fontSize: adjust(11),
+    color: pallette.primary,
+    fontFamily: semibold,
     marginLeft: 6,
   },
-  vehicleName: {
-    fontSize: 16,
-    fontWeight: "600",
+  deviceName: {
+    fontSize: adjust(15),
+    color: pallette.black,
+    fontFamily: semibold,
+    marginTop: 2,
   },
-  vehicleNumber: {
-    fontSize: 14,
-    color: "#666",
+  deviceNumber: {
+    fontSize: adjust(13),
+    color: pallette.grey,
+    fontFamily: regular,
   },
   arrow: {
-    fontSize: 20,
-    color: "#999",
+    fontSize: adjust(20),
+    color: pallette.grey,
   },
+
+  /** Add Charger Button */
   addButton: {
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: pallette.primary,
-    paddingVertical: h * 0.02,
+    paddingVertical: h * 0.018,
     paddingHorizontal: 20,
-    borderRadius: 8,
+    borderRadius: 10,
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 12,
+    marginTop: 16,
+    backgroundColor: pallette.white,
+    shadowColor: pallette.primary,
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 3,
   },
   addButtonText: {
     color: pallette.primary,
-    fontSize: 16,
-    fontWeight: "600",
+    fontSize: adjust(15),
+    fontFamily: semibold,
+  },
+
+  /** No Data Section */
+  noDataContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  noDataImage: {
+    width: w * 0.3,
+    height: h * 0.1,
+    resizeMode: "contain",
+    marginBottom: 10,
+    opacity: 0.7,
+  },
+  noDataText: {
+    fontSize: adjust(14),
+    color: pallette.grey,
+    fontFamily: semibold,
+    marginBottom: 16,
   },
 });
-
-export default DeviceListScreen;

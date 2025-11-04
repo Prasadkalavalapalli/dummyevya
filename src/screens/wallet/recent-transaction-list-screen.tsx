@@ -7,7 +7,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 const RecentTransactions = () => {
   const navigation = useNavigation();
   const route = useRoute();
-  const { transactions = [] } = route.params || {}; // receive all transactions
+  const { transactions = [] }= route.params || {}; // receive all transactions
 
   return (
     <View style={{ flex: 1, backgroundColor: '#fff', paddingTop:20 }}>

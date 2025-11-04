@@ -1,30 +1,56 @@
 import React, { useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { View, StyleSheet } from 'react-native';
 import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
 import TopTabs from '../../components/top-tabs';
 import ScheduleList from '../station-details/bookings-list';
+import { pallette } from '../../utils/pallette';
 
+/**
+ * MyBookings Screen - Main screen for displaying user bookings across different statuses
+ * Connects TopTabs and ScheduleList components with proper state management
+ */
 const MyBookings = ({ navigation }: any) => {
   const tabs = ['Upcoming', 'Completed', 'Cancelled'];
-  const [activeTab, setActiveTab] = useState('Upcoming');
+  const [activeTabIndex, setActiveTabIndex] = useState<number>(0);
+
+  /**
+   * Handles tab changes from TopTabs component
+   * @param {number} index - The index of the selected tab
+   */
+  const handleTabChange = (index: number): void => {
+    setActiveTabIndex(index);
+  };
 
   return (
-    <RootScroll>
-      <Header
-        onback={() => navigation.goBack()}
-        active={1}
-        onSkip={() => {}}
-        skippable={false}
-        hastitle={true}
-        title={'My Bookings'}
-      />
-      <TopTabs tabs={tabs} onTabChange={(tab: string) => setActiveTab(tab)} />
-      <ScheduleList navigation={navigation} activeTab={activeTab} />
-    </RootScroll>
+    <View style={styles.container}>
+      <RootScroll>
+        <Header
+          onback={() => navigation.goBack()}
+          active={1}
+          onSkip={() => {}}
+          skippable={false}
+          hastitle={true}
+          title={'My Bookings'}
+        />
+        <TopTabs 
+          tabs={tabs} 
+          onTabChange={handleTabChange} 
+        />
+        <ScheduleList 
+          navigation={navigation} 
+          activeTabIndex={activeTabIndex} 
+        />
+      </RootScroll>
+    </View>
   );
 };
 
-export default MyBookings;
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: pallette.white,
+  },
+});
 
-const styles = StyleSheet.create({});
+export default MyBookings;

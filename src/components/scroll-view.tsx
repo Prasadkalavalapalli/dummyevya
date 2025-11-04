@@ -1,25 +1,43 @@
-import {RefreshControl, ScrollView, StyleSheet, Text, View} from 'react-native';
-import React, {useCallback, useRef} from 'react';
+import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import React, { useCallback } from 'react';
 import { mainstyles } from '../helpers/app-styles';
+import { useRefresh } from '../contexts/RefreshContext';
 
-const RootScroll = ({children}: any) => {
-  const scrollRef = useRef<ScrollView>();
+interface RootScrollProps {
+  children: React.ReactNode;
+}
 
+const RootScroll: React.FC<RootScrollProps> = ({ children }) => {
   const [refreshing, setRefreshing] = React.useState(false);
+  const { triggerRefresh } = useRefresh();
 
-  const onRefresh = useCallback(() => {
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => {
+    try {
+      triggerRefresh();
+      
+      setTimeout(() => {
+        setRefreshing(false);
+      }, 1000);
+    } catch (error) {
+      console.error('Refresh error:', error);
       setRefreshing(false);
-    }, 3000);
-  }, []);
+    }
+  }, [triggerRefresh]);
 
   return (
     <ScrollView
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+        <RefreshControl 
+          refreshing={refreshing} 
+          onRefresh={onRefresh}
+          colors={['#000000']}
+          tintColor="#000000"
+        />
       }
-      style={mainstyles.container}>
+      style={mainstyles.container}
+      showsVerticalScrollIndicator={false}
+    >
       {children}
     </ScrollView>
   );

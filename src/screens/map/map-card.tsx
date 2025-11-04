@@ -16,21 +16,24 @@ import { useDispatch, useSelector } from "react-redux";
 import { useLocation } from "../../contexts/LocationContext";
 import { w, h } from "../../constants/dimensions";
 import { adjust } from "../../helpers/common-functions";
-import { bold, medium, semibold } from "../../utils/fonts";
+import { bold, medium, regular, semibold } from "../../utils/fonts";
 import { pallette } from "../../utils/pallette";
 import strings from "../../utils/strings";
-import { fetchStations } from "../../redux/stationsSlice";
-import AlertMessage from '../../extra/alertmessage';
 
 const { width } = Dimensions.get("window");
 const CARD_WIDTH = width * 0.9;
-const CARD_MARGIN = w * 0.01;
+const CARD_MARGIN = w * 0.02;
 
+/**
+ * EVChargingStations Component - Displays horizontal list of nearby charging stations
+ * Supports smooth scrolling, station selection, and navigation integration
+ */
 const EVChargingStations = forwardRef((props, ref) => {
   const { onCardScroll, onStationSelect, selectedStation } = props;
   const navigation = useNavigation();
   const dispatch = useDispatch();
   const { currentLocation } = useLocation();
+  
   const scrollX = useRef(new Animated.Value(0)).current;
   const flatListRef = useRef(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -39,10 +42,13 @@ const EVChargingStations = forwardRef((props, ref) => {
     (state: any) => state.stations
   );
 
-  // Sync with selected station from map
+  /**
+   * Synchronizes the carousel with the selected station from map
+   * Automatically scrolls to the selected station when changed externally
+   */
   useEffect(() => {
     if (selectedStation && flatListRef.current && stations.length > 0) {
-      const stationIndex = stations.findIndex(s => s.id === selectedStation.id);
+      const stationIndex = stations.findIndex(station => station.id === selectedStation.id);
       if (stationIndex !== -1 && stationIndex !== currentIndex) {
         setCurrentIndex(stationIndex);
         flatListRef.current.scrollToIndex({
@@ -54,8 +60,14 @@ const EVChargingStations = forwardRef((props, ref) => {
     }
   }, [selectedStation, stations]);
 
-  // Expose methods to parent component
+  /**
+   * Exposes component methods to parent for external control
+   */
   useImperativeHandle(ref, () => ({
+    /**
+     * Scrolls the carousel to a specific station index
+     * @param {number} index - Index of the station to scroll to
+     */
     scrollToIndex: (index) => {
       if (flatListRef.current && index >= 0 && index < stations.length) {
         setCurrentIndex(index);
@@ -73,15 +85,22 @@ const EVChargingStations = forwardRef((props, ref) => {
     }
   }));
 
- const openGoogleMaps = (station) => {
+  /**
+   * Opens Google Maps navigation to the selected charging station
+   * @param {Object} station - Station object containing coordinates
+   */
+  const handleNavigationToStation = (station: any): void => {
     if (station?.coordinates?.latitude && station?.coordinates?.longitude) {
-      const url = `https://www.google.com/maps/dir/?api=1&destination=${station.coordinates.latitude},${station.coordinates.longitude}`;
-      Linking.openURL(url);
-    } else {
-      alert("Coordinates not available");
+      const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${station.coordinates.latitude},${station.coordinates.longitude}`;
+      Linking.openURL(mapsUrl);
     }
   };
-  const handleStationCardPress = (station) => {
+
+  /**
+   * Handles station card press - navigates to station details and notifies parent
+   * @param {Object} station - Selected station object
+   */
+  const handleStationCardPress = (station: any): void => {
     if (onStationSelect) {
       onStationSelect(station);
     }
@@ -91,6 +110,9 @@ const EVChargingStations = forwardRef((props, ref) => {
     });
   };
 
+  /**
+   * Handles scroll events and updates current index with animation
+   */
   const handleScroll = Animated.event(
     [{ nativeEvent: { contentOffset: { x: scrollX } } }],
     {
@@ -109,7 +131,12 @@ const EVChargingStations = forwardRef((props, ref) => {
     }
   );
 
-  const renderStationCard = ({ item, index }) => {
+  /**
+   * Renders individual station card with animated properties
+   * @param {Object} param0 - Item and index from FlatList
+   * @returns {JSX.Element} Animated station card component
+   */
+  const renderStationCard = ({ item, index }: { item: any; index: number }): JSX.Element => {
     const inputRange = [
       (index - 1) * (CARD_WIDTH + CARD_MARGIN * 2),
       index * (CARD_WIDTH + CARD_MARGIN * 2),
@@ -129,6 +156,7 @@ const EVChargingStations = forwardRef((props, ref) => {
     });
 
     const isSelected = selectedStation?.id === item.id;
+    const isStationAvailable = item.available > 0;
 
     return (
       <Animated.View
@@ -146,6 +174,7 @@ const EVChargingStations = forwardRef((props, ref) => {
           onPress={() => handleStationCardPress(item)}
           activeOpacity={0.8}
         >
+          {/* Card Header with Station Name and Status */}
           <View style={styles.cardHeader}>
             <Text style={styles.stationName} numberOfLines={1}>
               {item.name}
@@ -154,7 +183,7 @@ const EVChargingStations = forwardRef((props, ref) => {
               style={[
                 styles.statusIndicator,
                 {
-                  backgroundColor: item.available > 0 ? "#E6F4EA" : "#FFEBEB",
+                  backgroundColor: isStationAvailable ? pallette.secondary : `${pallette.red}15`,
                 },
               ]}
             >
@@ -162,31 +191,34 @@ const EVChargingStations = forwardRef((props, ref) => {
                 style={[
                   styles.statusText,
                   {
-                    color: item.available > 0 ? "#4CAF50" : "#F44336",
+                    color: isStationAvailable ? pallette.primary : pallette.red,
                   },
                 ]}
               >
                 {item.available}/{item.totalPorts}{" "}
-                {item.available > 0 ? "Available" : "Unavailable"}
+                {isStationAvailable ? "Available" : "Unavailable"}
               </Text>
             </View>
           </View>
 
+          {/* Station Address */}
           <Text style={styles.stationAddress} numberOfLines={2}>
             {item.address}
           </Text>
 
+          {/* Station Details Row */}
           <View style={styles.detailsRow}>
             <Text style={styles.detailText}>{item.current_type}</Text>
             <Text style={styles.detailText}>⚡{item.power}</Text>
             <Text style={styles.detailText}>{item.price}/kWh</Text>
           </View>
 
+          {/* Card Footer with Connectors and Navigation */}
           <View style={styles.footer}>
             <View style={styles.connectorContainer}>
-              {item.connectors && item.connectors.slice(0, 3).map((conn, idx) => (
-                <View key={idx} style={styles.connectorTag}>
-                  <Text style={styles.connectorText}>{conn}</Text>
+              {item.connectors && item.connectors.slice(0, 3).map((connector: string, index: number) => (
+                <View key={index} style={styles.connectorTag}>
+                  <Text style={styles.connectorText}>{connector}</Text>
                 </View>
               ))}
               {item.connectors && item.connectors.length > 3 && (
@@ -198,15 +230,15 @@ const EVChargingStations = forwardRef((props, ref) => {
               )}
             </View>
             <TouchableOpacity 
-              onPress={() => openGoogleMaps(item)}
+              onPress={() => handleNavigationToStation(item)}
               activeOpacity={0.7}
             >
-              <View style={styles.distanceContainer}>
+              <View style={styles.navigateButton}>
                 <Image
                   source={require("../../assets/images/icons/location.png")}
-                  style={styles.icon}
+                  style={styles.navigationIcon}
                 />
-                <Text style={styles.distance}> Navigate</Text>
+                <Text style={styles.navigateText}>Navigate</Text>
               </View>
             </TouchableOpacity>
           </View>
@@ -215,19 +247,21 @@ const EVChargingStations = forwardRef((props, ref) => {
     );
   };
 
+  // Display loading state
   if (stationsLoading) {
     return (
-      <View style={styles.center}>
+      <View style={styles.centerContainer}>
         <ActivityIndicator size="large" color={pallette.primary} />
         <Text style={styles.loadingText}>Loading stations...</Text>
       </View>
     );
   }
 
+  // Display empty state
   if (stations.length === 0) {
     return (
-      <View style={styles.center}>
-        <Text style={styles.noStationsText}>No charging stations found</Text>
+      <View style={styles.centerContainer}>
+        <Text style={styles.emptyText}>No charging stations found</Text>
       </View>
     );
   }
@@ -264,7 +298,7 @@ const EVChargingStations = forwardRef((props, ref) => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    marginBottom: 15,
+    marginBottom: 5,
   },
   sectionTitle: {
     fontSize: adjust(13),
@@ -272,14 +306,8 @@ const styles = StyleSheet.create({
     color: pallette.black,
     marginLeft: w * 0.05,
     marginBottom: 5,
-    // marginTop: 2,
   },
-  icon: {
-    height: w * 0.05,
-    width: w * 0.05,
-    resizeMode: "contain",
-  },
-  center: {
+  centerContainer: {
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
@@ -289,10 +317,12 @@ const styles = StyleSheet.create({
     marginTop: 12,
     color: pallette.primary,
     fontSize: 14,
+    fontFamily: medium,
   },
-  noStationsText: {
+  emptyText: {
     color: pallette.grey,
     fontSize: 16,
+    fontFamily: medium,
   },
   listContent: {
     paddingHorizontal: CARD_MARGIN,
@@ -302,15 +332,14 @@ const styles = StyleSheet.create({
     backgroundColor: pallette.white,
     borderRadius: w * 0.04,
     paddingHorizontal: 20,
-    paddingVertical: 10,
+    paddingVertical: 5,
     marginHorizontal: CARD_MARGIN,
-    shadowColor: "#000",
+    shadowColor: pallette.black,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 5,
-    marginBottom:10,
-    
+    marginBottom: 10,
   },
   cardHeader: {
     flexDirection: "row",
@@ -339,15 +368,15 @@ const styles = StyleSheet.create({
     color: pallette.grey,
     marginBottom: 7,
     lineHeight: 18,
+    fontFamily: regular,
   },
   detailsRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    // marginBottom: 12,
   },
   detailText: {
     fontSize: adjust(10),
-    color: "#000",
+    color: pallette.black,
     fontFamily: bold,
   },
   connectorContainer: {
@@ -357,16 +386,15 @@ const styles = StyleSheet.create({
     marginRight: 12,
   },
   connectorTag: {
-    backgroundColor: "#F0F0F0",
+    backgroundColor: pallette.lightgrey,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 4,
     marginRight: 6,
-    // marginBottom: 4,
   },
   connectorText: {
     fontSize: adjust(11),
-    color: "#333",
+    color: pallette.black,
     fontFamily: medium,
   },
   footer: {
@@ -374,7 +402,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
-  distanceContainer: {
+  navigateButton: {
     backgroundColor: pallette.primary,
     paddingHorizontal: w * 0.02,
     paddingVertical: w * 0.01,
@@ -382,10 +410,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
   },
-  distance: {
+  navigationIcon: {
+    height: w * 0.05,
+    width: w * 0.05,
+    resizeMode: "contain",
+    tintColor: pallette.white,
+  },
+  navigateText: {
     color: pallette.white,
     fontFamily: bold,
     fontSize: adjust(13),
+    marginLeft: 4,
   },
 });
 

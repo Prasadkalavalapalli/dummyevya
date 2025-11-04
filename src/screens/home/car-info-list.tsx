@@ -5,95 +5,163 @@ import {h, w} from '../../constants/dimensions';
 import {pallette} from '../../utils/pallette';
 import { nav } from '../../helpers/common-functions';
 import strings from '../../utils/strings';
+import {regular, semibold} from '../../utils/fonts';
 
+/**
+ * Vehicle interface defining the structure of vehicle data
+ */
+interface Vehicle {
+  id?: string;
+  isAddCard?: boolean;
+  connectorType?: string;
+  model?: string;
+  registrationNo?: string;
+  battery?: string;
+  tracking?: string;
+  [key: string]: any;
+}
+
+/**
+ * CarList Component Props interface
+ */
+interface CarListProps {
+  vehicles: Vehicle[];
+  active: number;
+  setActive: (index: number) => void;
+  navigation: any;
+}
+
+/**
+ * CarList Component - Horizontal scrollable list of vehicles with pagination indicators
+ * Displays vehicle cards and an "Add Vehicle" card at the end
+ */
 const CarList = ({
   vehicles,
   active,
   setActive,
   navigation
-}: {
-  vehicles: any;
-  active: any;
-  setActive: any;
-  navigation: any
-}) => {
-  const flatListRef = useRef(null);
+}: CarListProps) => {
+  const flatListRef = useRef<FlatList>(null);
   
-  // Add a dummy item at the end for the "+ Add" card
+  /**
+   * Creates extended vehicles array with "Add Vehicle" card appended
+   * @returns {Vehicle[]} Extended array including the add card
+   */
   const extendedVehicles = [...vehicles, {isAddCard: true}];
+
+  /**
+   * Handles navigation to add vehicle screen with scroll reset
+   * Scrolls back to first item before navigating for better UX
+   */
+  const handleAddVehicleNavigation = (): void => {
+    flatListRef.current?.scrollToIndex({ index: 0, animated: true });
+    nav(navigation, strings.addvehicle, {from: 'vehicles'});
+  };
+
+  /**
+   * Handles scroll end event to update active pagination indicator
+   * @param {Object} event - Scroll event object
+   */
+  const handleScrollEnd = (event: any): void => {
+    const contentOffsetX = event.nativeEvent.contentOffset.x;
+    const viewWidth = event.nativeEvent.layoutMeasurement.width;
+    const newIndex = Math.round(contentOffsetX / viewWidth);
+    setActive(newIndex);
+  };
+
+  /**
+   * Renders individual vehicle item or add vehicle card
+   * @param {Object} param0 - Item and index from FlatList
+   * @returns {JSX.Element} Vehicle card or add card component
+   */
+  const renderVehicleItem = ({item, index}: {item: Vehicle; index: number}): JSX.Element => {
+    if (item.isAddCard) {
+      return (
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={handleAddVehicleNavigation}
+          style={styles.addCard}
+        >
+          <Text style={styles.addCardText}>+ Add Vehicle</Text>
+        </TouchableOpacity>
+      );
+    }
+    return <CarInfo info={item} />;
+  };
+
+  /**
+   * Renders pagination indicators below the carousel
+   * @returns {JSX.Element} Pagination indicators container
+   */
+  const renderPaginationIndicators = (): JSX.Element => (
+    <View style={styles.indicatorContainer}>
+      {vehicles.map((_: Vehicle, index: number) => (
+        <View
+          key={index}
+          style={[
+            styles.indicator,
+            {
+              width: index === active ? w * 0.04 : 5,
+              backgroundColor: index === active ? pallette.primary : pallette.grey,
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
 
   return (
     <>
       <FlatList
         ref={flatListRef}
         data={extendedVehicles}
-        renderItem={({item, index}) => {
-          if (item.isAddCard) {
-            return (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {flatListRef.current?.scrollToIndex({ index: 0, animated: true }),nav(navigation, strings.addvehicle,{from: 'vehicles'})}}
-                style={styles.addCard}>
-                <Text style={styles.addCardText}>+ Add Vehicle</Text>
-              </TouchableOpacity>
-            );
-          }
-          return <CarInfo info={item} />;
-        }}
-        keyExtractor={(item, index) => index.toString()}
+        renderItem={renderVehicleItem}
+        keyExtractor={(_, index) => index.toString()}
         horizontal
         showsHorizontalScrollIndicator={false}
         pagingEnabled
-        onMomentumScrollEnd={event => {
-          const newIndex = Math.round(
-            event.nativeEvent.contentOffset.x /
-              event.nativeEvent.layoutMeasurement.width,
-          );
-          setActive(newIndex);
-        }}
+        onMomentumScrollEnd={handleScrollEnd}
         initialNumToRender={1}
+        snapToAlignment="center"
+        decelerationRate="fast"
       />
 
-      <View style={styles.row}>
-        {vehicles.map((_: any, index: number) => (
-          <View
-            key={index}
-            style={{
-              height: 5,
-              width: index == active ? w * 0.04 : 5,
-              borderRadius: 5,
-              backgroundColor:
-                index == active ? pallette.primary : pallette.grey,
-              marginHorizontal: w * 0.01,
-            }}
-          />
-        ))}
-      </View>
+      {renderPaginationIndicators()}
     </>
   );
 };
 
-export default CarList;
-
 const styles = StyleSheet.create({
-  row: {
+  indicatorContainer: {
     flexDirection: 'row',
     alignSelf: 'center',
-    marginTop: 0,
+    marginTop: h * 0.01,
+  },
+  indicator: {
+    height: 5,
+    borderRadius: 5,
+    marginHorizontal: w * 0.01,
   },
   addCard: {
     width: w * 0.4,
-    height: 120,
+    height: h * 0.12,
+    margin: h * 0.01,
     backgroundColor: pallette.lightgrey,
     justifyContent: 'center',
     alignItems: 'center',
     marginHorizontal: w * 0.05,
     borderRadius: 12,
-    // marginVertical: h * 0.01,
+    shadowColor: pallette.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
   },
   addCardText: {
     color: pallette.primary,
     fontSize: 18,
-    fontWeight: '600',
+    fontFamily: semibold,
   },
 });
+
+export default CarList;

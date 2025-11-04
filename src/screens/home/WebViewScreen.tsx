@@ -11,18 +11,7 @@ const WebViewScreen = () => {
 
   return (
     <View style={styles.container}>
-      {/* Custom Header
-      <View style={styles.header}>
-        // <TouchableOpacity
-        //   style={styles.backButton}
-        //   onPress={() => navigation.goBack()}
-        // >
-        //   <Icon name="arrow-back" size={24} color="#000" />
-        //   <Text style={styles.backText}>Back</Text>
-        // </TouchableOpacity>
-        <Text style={styles.title}>{title || "Web Page"}</Text>
-        <View style={{ width: 60 }} /> 
-      </View> */}
+  
 
       {/* WebView */}
       <WebView
@@ -40,16 +29,4 @@ export default WebViewScreen;
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  // header: {
-  //   flexDirection: "row",
-  //   alignItems: "center",
-  //   justifyContent: "space-between",
-  //   paddingHorizontal: 12,
-  //   paddingVertical: 10,
-  //   borderBottomWidth: 1,
-  //   borderBottomColor: "#ccc",
-  // },
-  // backButton: { flexDirection: "row", alignItems: "center" },
-  // backText: { marginLeft: 6, fontSize: 16 },
-  // title: { fontSize: 18, fontWeight: "bold" },
 });

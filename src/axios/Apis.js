@@ -1,7 +1,7 @@
 import axios from "axios";
 import { ConvertedEVStations } from "../Apev/ConvertedEVStations";
 
-const API_URL = "https://backend.chargeevya.com/services/station/getstationsjson";
+const API_URL = "https://backend.chargeevya.com/services/station/getstations";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
 const BASE_URL = "https://backend.chargeevya.com/api/mobile";
 const OCPP_URL="https://ocpp16.chargeevya.com/ocpp";
@@ -140,7 +140,6 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
 //     return ConvertedEVStations().map((st, index) => transformStationData(st, index));
 //   }
 // };
-
 
 
 const getTransactionTitle = (transaction) => {
@@ -652,6 +651,111 @@ getCompletedReservations:async (userId) => {
   }
 },
 
+getPortReservations: async (PortId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/reservations/by-port?portId=${PortId}`);
+    return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch port reservations");
+  }
+},
+fetchBrands: async () => {
+    try {
+      const response = await apiClient.get('/evBrand');
+      return {
+        success: response.data?.success || false,
+        data: response.data?.data || [],
+        message: response.data?.message || 'Brands fetched successfully'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        data: [],
+        message: error.response?.data?.message || 'Failed to fetch vehicle brands'
+      };
+    }
+  },
+addVehicle: async (vehicleData) => {
+    try {
+      const response = await apiClient.post('/addEV', vehicleData);
+      return {
+        success: response.data?.success || false,
+        data: response.data?.data || {},
+        message: response.data?.message || 'Vehicle added successfully'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        data: null,
+        message: error.response?.data?.message || 'Failed to add vehicle'
+      };
+    }
+  },
+
+  /**
+   * Get user's vehicle list
+   * @param {string} userId - User ID
+   * @returns {Promise<Object>} User's vehicles data
+   */
+  getUserVehicles: async (userId) => {
+    try {
+      const response = await apiClient.get(`/myEV/${userId}`);
+      return {
+        success: response.data?.success || false,
+        data: response.data?.data || [],
+        message: response.data?.message || 'Vehicles fetched successfully'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        data: [],
+        message: error.response?.data?.message || 'Failed to fetch vehicles'
+      };
+    }
+  },
+
+  // VIN decoding service
+  /**
+   * Decode VIN number to get vehicle details
+   * @param {string} vinNumber - 17-digit VIN number
+   * @returns {Promise<Object>} Decoded vehicle information
+   */
+  decodeVin: async (vinNumber) => {
+    try {
+      const response = await axios.get(
+        `https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVin/${vinNumber}?format=json`
+      );
+      
+      if (response?.data?.Results) {
+        const results = response.data.Results;
+        const make = results.find((r) => r.Variable === 'Make')?.Value || '';
+        const model = results.find((r) => r.Variable === 'Model')?.Value || '';
+        const year = results.find((r) => r.Variable === 'Model Year')?.Value || '';
+        
+        return {
+          success: true,
+          data: {
+            make: make,
+            model: model,
+            year: year ? Number(year) : null
+          },
+          message: 'VIN decoded successfully'
+        };
+      }
+      
+      return {
+        success: false,
+        data: null,
+        message: 'No vehicle data found for this VIN'
+      };
+    } catch (error) {
+      return {
+        success: false,
+        data: null,
+        message: 'Failed to decode VIN. Please try manual selection.'
+      };
+    }
+  },
 /* =====================  COMMON ERROR HANDLER ===================== */
 
 

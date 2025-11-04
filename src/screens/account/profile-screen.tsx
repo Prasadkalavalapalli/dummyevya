@@ -10,16 +10,20 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { useDispatch, useSelector } from 'react-redux';
+import Toast from 'react-native-toast-message';
+
 import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
 import {h, w} from '../../constants/dimensions';
 import {pallette} from '../../utils/pallette';
 import {adjust} from '../../helpers/common-functions';
 import {regular, semibold} from '../../utils/fonts';
-import Toast from 'react-native-toast-message';
 import { registerUser, updateProfile, getUserDetails } from '../../redux/AuthSlice';
 import { useAppContext } from '../../contexts/app-context';
 
+/**
+ * Input field component for form inputs
+ */
 interface InputProps extends TextInputProps {
   label: string;
   value: string;
@@ -47,6 +51,12 @@ const InputField: React.FC<InputProps> = ({
   </View>
 );
 
+/**
+ * Profile Screen Component
+ * 
+ * Handles both user registration and profile editing with form validation
+ * and API integration for creating or updating user profiles.
+ */
 const ProfileScreen: React.FC = ({navigation, route}: any) => {
   const isEditMode = route?.params?.from === 'account';
   const { mobileNumber: routeMobileNumber } = route.params || {};
@@ -60,6 +70,9 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
   const [email, setEmail] = useState<string>('');
   const [mobile, setMobile] = useState<string>('');
 
+  /**
+   * Initialize form data based on mode (edit vs register)
+   */
   useEffect(() => {
     if (isEditMode && user) {
       setUsername(user.username || '');
@@ -79,23 +92,35 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
     }
   }, [user, routeMobileNumber, reduxMobileNumber, isEditMode]);
 
+  /**
+   * Fetch user details when in edit mode
+   */
   useEffect(() => {
     if (isEditMode && userId) {
       dispatch(getUserDetails(userId));
     }
   }, [userId, isEditMode, dispatch]);
 
+  /**
+   * Show error toast when there's an error
+   */
   useEffect(() => {
     if (error) {
       Toast.show({type: 'error', text1: error});
     }
   }, [error]);
 
+  /**
+   * Validate email format
+   */
   const validateEmail = (email: string) => {
-    const re = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@(([^<>()[\]\\.,;:\s@"]+\.)+[^<>()[\]\\.,;:\s@"]{2,})$/i;
-    return re.test(email);
+    const emailRegex = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@(([^<>()[\]\\.,;:\s@"]+\.)+[^<>()[\]\\.,;:\s@"]{2,})$/i;
+    return emailRegex.test(email);
   };
 
+  /**
+   * Validate all form inputs
+   */
   const validateInputs = () => {
     if (!username || username.length < 3) {
       return 'Please enter a valid username (min 3 characters)';
@@ -109,6 +134,9 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
     return null;
   };
 
+  /**
+   * Handle registration or profile update
+   */
   const handleRegister = () => {
     const validationError = validateInputs();
     if (validationError) {
@@ -163,21 +191,26 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
               navigation.navigate('Login');
             }
           } else {
-           
-            throw new Error(response||error || 'Registration failed');
+            throw new Error(response || 'Registration failed');
           }
         })
         .catch((err: any) => {
-          console.log(err)
           Toast.show({type: 'error', text1: err || 'Registration failed. Please try again.'});
         });
     }
   };
 
+  /**
+   * Handle back button press
+   */
+  const handleBackPress = () => {
+    navigation.goBack();
+  };
+
   return (
     <RootScroll>
       <Header
-        onback={() => navigation.goBack()}
+        onback={handleBackPress}
         active={1}
         onSkip={() => {}}
         skippable={false}

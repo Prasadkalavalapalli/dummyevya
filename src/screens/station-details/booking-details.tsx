@@ -14,41 +14,108 @@ import { useNavigation, useRoute } from "@react-navigation/native";
 import StationsService from "../../axios/Apis";
 import AlertMessage from "../../extra/alertmessage";
 import ErrorMessage from "../../extra/errormessages";
+import { bold, medium, regular, semibold } from "../../utils/fonts";
+import { useSelector } from "react-redux";
 
+/**
+ * Converts ISO UTC date string to readable 12-hour time (e.g. "5:30 PM")
+ * Keeps UTC time as-is — no timezone conversion
+ */
+const convertISOToDisplaySameTime = (isoString: string): string => {
+  if (!isoString) return "--";
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) return "--";
+  const hours = date.getUTCHours();
+  const minutes = date.getUTCMinutes();
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHour = hours % 12 === 0 ? 12 : hours % 12;
+  return `${displayHour}:${minutes.toString().padStart(2, "0")} ${period}`;
+};
+
+/**
+ * BookingDetailsComponent - Displays detailed information about a specific booking
+ * Handles booking cancellation, navigation, and displays booking status
+ */
 const BookingDetailsComponent: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute();
   const { reservationId } = route.params || {};
+ const { mobileNumber ,user} = useSelector((state: any) => state.auth);
   const [bookingData, setBookingData] = useState<any>(null);
-  const [loading, setLoading] = useState(false);
-  const [alertMsg, setAlertMsg] = useState("");
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [isStartingCharge, setIsStartingCharge] = useState<boolean>(false);
+  const [alertMessage, setAlertMessage] = useState<string>("");
   const [alertComponent, setAlertComponent] = useState<ReactNode>(null);
+  const [currentTime, setCurrentTime] = useState<Date>(new Date());
 
   useEffect(() => {
-    loadBookingDetails();
+    fetchBookingDetails();
+    const interval = setInterval(() => setCurrentTime(new Date()), 60000);
+    return () => clearInterval(interval);
   }, []);
 
-  const loadBookingDetails = async () => {
+  // Clear alert message after 3 seconds
+  useEffect(() => {
+    if (alertMessage) {
+      const timer = setTimeout(() => {
+        setAlertMessage("");
+      }, 3000);
+      return () => clearTimeout(timer);
+    }
+  }, [alertMessage]);
+
+  const getCurrentISTISO = (): string => {
+    const now = new Date();
+    const timezoneOffset = 5.5 * 60 * 60 * 1000; // IST offset: +5:30 hours
+    return new Date(now.getTime() + timezoneOffset).toISOString();
+  };
+
+  const isWithinReservationTime = (): boolean => {
+    if (!bookingData?.startTime || !bookingData?.endTime) return false;
+    
+    const currentIST = getCurrentISTISO();
+    
+    console.log('Time Check:', {
+      now: currentIST,
+      start: bookingData.startTime,
+      end: bookingData.endTime,
+      isWithin: currentIST >= bookingData.startTime && currentIST <= bookingData.endTime
+    });
+    
+    return currentIST >= bookingData.startTime && currentIST <= bookingData.endTime;
+  };
+
+  const isReservationEnded = (): boolean => {
+    if (!bookingData?.endTime) return false;
+    const currentIST = getCurrentISTISO();
+    return currentIST > bookingData.endTime;
+  };
+
+  const isReservationUpcoming = (): boolean => {
+    if (!bookingData?.startTime) return false;
+    const currentIST = getCurrentISTISO();
+    return currentIST < bookingData.startTime;
+  };
+
+  const fetchBookingDetails = async (): Promise<void> => {
     try {
-      setLoading(true);
+      setIsLoading(true);
       const response = await StationsService.getReservationById(reservationId);
       setBookingData(response?.data || {});
-      console.log(response?.data);
-    } catch (error) {
-      console.error("Error loading booking details:", error);
+    } catch {
       setBookingData({});
     } finally {
-      setLoading(false);
+      setIsLoading(false);
     }
   };
 
-  const handleReservationCancel = async () => {
+  const handleReservationCancellation = async (): Promise<void> => {
     setAlertComponent(
       <AlertMessage
         message="Are you sure you want to cancel your reservation?"
         showConfirm={true}
-        onClose={async (confirmed) => {
-          setAlertComponent(null); // Close popup
+        onClose={async (confirmed: boolean) => {
+          setAlertComponent(null);
           if (!confirmed) return;
 
           const cancelPayload = {
@@ -58,56 +125,112 @@ const BookingDetailsComponent: React.FC = () => {
           };
 
           try {
-            setLoading(true);
+            setIsLoading(true);
             const response = await StationsService.occprequests(cancelPayload);
-              console.log("cancel",response.data);
             if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
-              setAlertMsg("Your reservation has been canceled successfully");
-              // Refresh booking details after cancel
-              loadBookingDetails();
+              setAlertMessage("Your reservation has been canceled successfully");
+              fetchBookingDetails();
             } else {
-              setAlertMsg("Failed to cancel reservation contact the support team");
+              setAlertMessage("Failed to cancel reservation. Please contact support.");
             }
-          } catch (error) {
-            console.error(error);
-            setAlertMsg("Something went wrong");
+          } catch {
+            setAlertMessage("Something went wrong. Please try again.");
           } finally {
-            setLoading(false);
+            setIsLoading(false);
           }
         }}
       />
     );
   };
 
-  const handleNavigateToSite = () => {
-    const latitude = bookingData?.latitude || 17.43133;
-    const longitude = bookingData?.longitude || 78.45443;
-    const url = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
-    Linking.openURL(url).catch((err) =>
-      console.error("Failed to open Google Maps", err)
-    );
+  const handleStartCharging = async (): Promise<void> => {
+    try {
+      setIsStartingCharge(true);
+      setAlertMessage(""); // Clear previous alert message
+      
+      const startChargingPayload = {
+        stationId: bookingData?.stationId,
+        portId: bookingData?.portId,
+        connectorId: bookingData?.connectorId,
+        reservationId: bookingData?.reservationId,
+        startTime: bookingData.startTime,
+        endTime: bookingData.endTime,
+        requestType: "RemoteStart",
+        idTag: user.mobileNumber,
+        userId: bookingData?.userId,
+      };
+
+      const response = await StationsService.occprequests(startChargingPayload);
+      console.log('Start Charging Payload:', startChargingPayload);
+      console.log('Start Charging Response:', response.data);
+      
+      if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
+        setAlertMessage("Charging started successfully!");
+        setBookingData(prev => ({
+          ...prev,
+          status: "Charging"
+        }));
+        
+        // Navigate to Connect Charger screen with proper parameters
+        navigation.navigate("Connect Charger", { 
+          stationId: bookingData?.stationId,
+          connectorId: bookingData?.connectorId,
+          reservationId: bookingData?.reservationId,
+          startTime: bookingData.startTime,
+          endTime: bookingData.endTime
+        });
+      } else {
+        setAlertMessage(response.data?.message || "Failed to start charging. Please try again.");
+      }
+    } catch (error) {
+      console.log('Start Charging Error:', error);
+      setAlertMessage("Something went wrong. Please try again.");
+    } finally {
+      setIsStartingCharge(false);
+    }
   };
 
-  const formatDate = (start: string, end: string) => {
-    if (!start || !end)
-      return { day: "----", date: "--", month: "---", time: "---- - ----", duration: "----" };
+  const handleNavigationToSite = (): void => {
+    const latitude = bookingData?.latitude || 17.43133;
+    const longitude = bookingData?.longitude || 78.45443;
+    const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
+    Linking.openURL(mapsUrl).catch(() => setAlertMessage("Failed to open navigation app."));
+  };
+
+  /**
+   * Formats start/end timestamps into readable date and time (UTC)
+   */
+  const formatBookingDateTime = (start: string, end: string) => {
+    const defaults = {
+      day: "----",
+      date: "--",
+      month: "---",
+      time: "---- - ----",
+      duration: "----",
+    };
+    if (!start || !end) return defaults;
 
     const startDate = new Date(start);
     const endDate = new Date(end);
+    if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) return defaults;
+
     const day = startDate.toLocaleDateString("en-US", { weekday: "long" });
-    const date = startDate.getDate().toString().padStart(2, "0");
-    const month = startDate.toLocaleDateString("en-US", { month: "short" }).toUpperCase();
-    const options = { hour: "2-digit", minute: "2-digit" };
-    const time = `${startDate.toLocaleTimeString("en-US", options)} - ${endDate.toLocaleTimeString(
-      "en-US",
-      options
-    )}`;
-    const durationMins = Math.round((endDate.getTime() - startDate.getTime()) / 60000);
-    const duration = `${durationMins} Mins`;
+    const date = startDate.getUTCDate().toString().padStart(2, "0");
+    const month = startDate.toLocaleString("default", { month: "short" }).toUpperCase();
+
+    const startTime = convertISOToDisplaySameTime(start);
+    const endTime = convertISOToDisplaySameTime(end);
+    const time = `${startTime} - ${endTime}`;
+
+    const durationMinutes = Math.round((endDate.getTime() - startDate.getTime()) / 60000);
+    const duration = `${durationMinutes} Mins`;
+
     return { day, date, month, time, duration };
   };
 
-  if (loading) {
+  const getSafeValue = (value: any): string => (value ? value : "----");
+
+  if (isLoading) {
     return (
       <View style={styles.loaderContainer}>
         <ActivityIndicator size="large" color={pallette.primary} />
@@ -115,47 +238,70 @@ const BookingDetailsComponent: React.FC = () => {
     );
   }
 
-  const safe = (val: any) => (val ? val : "----");
-  const isReversed = bookingData?.status?.toLowerCase() === "reserved";
-  const { day, date, month, time, duration } = formatDate(
+  const isReservationActive = bookingData?.status?.toLowerCase() === "reserved";
+  const { day, date, month, time, duration } = formatBookingDateTime(
     bookingData?.startTime,
     bookingData?.endTime
   );
+  const showStartChargeButton = isReservationActive && isWithinReservationTime();
 
   return (
     <View style={styles.container}>
-      <Text style={styles.bookingId}>Booking ID: {safe(bookingData?.reservationId)}</Text>
+      <Text style={styles.bookingId}>
+        Booking ID: {getSafeValue(bookingData?.reservationId)}
+      </Text>
       <Text style={styles.date}>
-        Date: {safe(bookingData?.startTime?.slice(0, 10))} | Time: {time}
+        Date: {getSafeValue(bookingData?.startTime?.slice(0, 10))} | Time: {time}
       </Text>
 
-      <View style={styles.card}>
+      <View style={styles.dateTimeCard}>
         <View style={styles.dateContainer}>
           <Text style={styles.dateText}>{date}</Text>
           <Text style={styles.monthText}>{month}</Text>
         </View>
-        <View>
+        <View style={styles.timeDetails}>
           <Text style={styles.dayText}>{day}</Text>
           <Text style={styles.timeText}>{time}</Text>
           <Text style={styles.durationText}>{duration}</Text>
+          {isReservationActive && (
+            <Text
+              style={[
+                styles.statusText,
+                isWithinReservationTime() && styles.activeStatus,
+                isReservationUpcoming() && styles.upcomingStatus,
+                isReservationEnded() && styles.endedStatus,
+              ]}
+            >
+              {isWithinReservationTime()
+                ? "Active Now"
+                : isReservationUpcoming()
+                ? "Upcoming"
+                : isReservationEnded()
+                ? "Ended"
+                : "----"}
+            </Text>
+          )}
         </View>
       </View>
 
-      <Text style={styles.stationTitle}>{safe(bookingData?.stationName)}</Text>
-      <Text style={styles.address}>{safe(bookingData?.address)}</Text>
+      <Text style={styles.stationTitle}>{getSafeValue(bookingData?.stationName)}</Text>
+      <Text style={styles.address}>{getSafeValue(bookingData?.address)}</Text>
 
-      <View style={styles.infoContainer}>
-        <View style={styles.infoBox}>
-          <Text style={styles.infoTitle}>{safe(bookingData?.connector_type)}</Text>
-          <Image source={require("../../assets/images/chargers/c1.png")} style={styles.icon} />
+      <View style={styles.detailsContainer}>
+        <View style={styles.detailBox}>
+          <Text style={styles.detailTitle}>{getSafeValue(bookingData?.connector_type)}</Text>
+          <Image
+            source={require("../../assets/images/chargers/c1.png")}
+            style={styles.connectorIcon}
+          />
         </View>
-        <View style={styles.infoBox}>
-          <Text style={styles.infoTitle}>Price</Text>
-          <Text style={styles.infoValue}>----</Text>
+        <View style={styles.detailBox}>
+          <Text style={styles.detailTitle}>Price</Text>
+          <Text style={styles.detailValue}>----</Text>
         </View>
-        <View style={styles.infoBox}>
-          <Text style={styles.infoTitle}>Level 1 (AC)</Text>
-          <Text style={styles.infoValue}>{safe(bookingData?.currentType)}</Text>
+        <View style={styles.detailBox}>
+          <Text style={styles.detailTitle}>Level 1 (AC)</Text>
+          <Text style={styles.detailValue}>{getSafeValue(bookingData?.currentType)}</Text>
         </View>
       </View>
 
@@ -176,121 +322,181 @@ const BookingDetailsComponent: React.FC = () => {
 
       <View style={styles.buttonContainer}>
         <TouchableOpacity
-          style={[
-            styles.cancelButton,
-            !isReversed && styles.disabledButton,
-            { borderWidth: 0.7, borderColor: pallette.primary },
-          ]}
-          onPress={() => isReversed && handleReservationCancel()}
-          disabled={!isReversed}
+          style={[styles.cancelButton, !isReservationActive && styles.disabledButton]}
+          onPress={() => isReservationActive && handleReservationCancellation()}
+          disabled={!isReservationActive}
         >
-          <Text style={[styles.cancelText, !isReversed && styles.disabledText]}>
+          <Text
+            style={[
+              styles.cancelButtonText,
+              !isReservationActive && styles.disabledText,
+            ]}
+          >
             Cancel Reservation
           </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.navigateButton, !isReversed && styles.disabledButton]}
-          onPress={() => isReversed && handleNavigateToSite()}
-          disabled={!isReversed}
+          style={[styles.navigateButton, !isReservationActive && styles.disabledButton]}
+          onPress={() => isReservationActive && handleNavigationToSite()}
+          disabled={!isReservationActive}
         >
-          <Text style={[styles.navigateText, !isReversed && styles.disabledText]}>
+          <Text
+            style={[
+              styles.navigateButtonText,
+              !isReservationActive && styles.disabledText,
+            ]}
+          >
             Navigate
           </Text>
         </TouchableOpacity>
       </View>
 
-      {alertMsg ? <ErrorMessage message={alertMsg} /> : null}
+      {showStartChargeButton && (
+        <TouchableOpacity
+          style={[styles.startChargeButton, isStartingCharge && styles.disabledButton]}
+          onPress={handleStartCharging}
+          disabled={isStartingCharge}
+        >
+          {isStartingCharge ? (
+            <ActivityIndicator size="small" color={pallette.white} />
+          ) : (
+            <Text style={styles.startChargeButtonText}>Start Charge</Text>
+          )}
+        </TouchableOpacity>
+      )}
+
+      {alertMessage ? (
+        <ErrorMessage 
+          message={alertMessage} 
+          onDismiss={() => setAlertMessage("")}
+        />
+      ) : null}
+      
       {alertComponent}
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16, backgroundColor: "#fff" },
-  loaderContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  bookingId: { fontSize: 16, fontWeight: "600", color: "#333" },
-  date: { fontSize: 14, color: "#666", marginBottom: 12 },
-  card: {
+  container: { flex: 1, padding: 16, backgroundColor: pallette.white },
+  loaderContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: pallette.white,
+  },
+  bookingId: { fontSize: 16, fontFamily: semibold, color: pallette.black, marginBottom: 4 },
+  date: { fontSize: 14, fontFamily: regular, color: pallette.grey, marginBottom: 16 },
+  dateTimeCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#fff",
+    backgroundColor: pallette.white,
     padding: 16,
     borderRadius: 10,
-    shadowColor: "#000",
+    shadowColor: pallette.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
-    marginBottom: 12,
+    marginBottom: 16,
   },
-  icon: { height: w * 0.04, width: w * 0.04, resizeMode: "contain" },
   dateContainer: {
-    backgroundColor: "#34A853",
+    backgroundColor: pallette.primary,
     borderRadius: 8,
     paddingVertical: h * 0.02,
     paddingHorizontal: 16,
     marginRight: 16,
     alignItems: "center",
+    minWidth: 60,
   },
-  dateText: { color: "#fff", fontSize: 18, fontWeight: "bold" },
-  monthText: { color: "#fff", fontSize: 12 },
-  dayText: { fontSize: 18, fontWeight: "600", color: "#000" },
-  timeText: { fontSize: 14, color: "#666" },
-  durationText: { fontSize: 12, color: "#999" },
-  stationTitle: { fontSize: 18, fontWeight: "bold", color: "#000", marginBottom: 4 },
-  address: { fontSize: 14, color: "#666", marginBottom: 12 },
-  infoContainer: {
+  timeDetails: { flex: 1 },
+  dateText: { color: pallette.white, fontSize: 18, fontFamily: bold },
+  monthText: { color: pallette.white, fontSize: 12, fontFamily: regular, marginTop: 2 },
+  dayText: { fontSize: 18, fontFamily: semibold, color: pallette.black, marginBottom: 4 },
+  timeText: { fontSize: 14, fontFamily: regular, color: pallette.grey, marginBottom: 2 },
+  durationText: { fontSize: 12, fontFamily: regular, color: pallette.mediumgrey },
+  statusText: {
+    fontSize: 12,
+    fontFamily: medium,
+    marginTop: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 4,
+    alignSelf: "flex-start",
+  },
+  activeStatus: { backgroundColor: pallette.primary, color: pallette.white },
+  upcomingStatus: { backgroundColor: pallette.lightred, color: pallette.white },
+  endedStatus: { backgroundColor: pallette.red, color: pallette.white },
+  stationTitle: { fontSize: 18, fontFamily: bold, color: pallette.black, marginBottom: 4 },
+  address: { fontSize: 14, fontFamily: regular, color: pallette.grey, marginBottom: 16 },
+  detailsContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
-    backgroundColor: "#f8f8f8",
-    padding: 12,
+    backgroundColor: pallette.lightgrey,
+    padding: 16,
     borderRadius: 8,
-    marginBottom: 12,
+    marginBottom: 16,
   },
-  infoBox: { alignItems: "center", flex: 1, gap: h * 0.01 },
-  infoTitle: { fontSize: 14, fontWeight: "600", color: "#666" },
-  infoValue: { fontSize: 14, fontWeight: "bold", color: "#000" },
+  detailBox: { alignItems: "center", flex: 1, gap: h * 0.01 },
+  detailTitle: { fontSize: 14, fontFamily: medium, color: pallette.grey },
+  detailValue: { fontSize: 14, fontFamily: bold, color: pallette.black },
+  connectorIcon: { height: w * 0.04, width: w * 0.04, resizeMode: "contain" },
   costContainer: {
-    backgroundColor: "#fff",
-    paddingVertical: 12,
+    backgroundColor: pallette.white,
+    paddingVertical: 16,
     borderRadius: 8,
-    marginVertical: 12,
-    gap: h * 0.02,
+    marginBottom: 16,
+    gap: 12,
   },
-  costRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 4 },
-  costLabel: { fontSize: 14, color: "#666" },
-  costValue: { fontSize: 14, fontWeight: "bold", color: "#000" },
+  costRow: { flexDirection: "row", justifyContent: "space-between" },
+  costLabel: { fontSize: 14, fontFamily: regular, color: pallette.grey },
+  costValue: { fontSize: 14, fontFamily: bold, color: pallette.black },
   totalRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    paddingVertical: 8,
+    paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: "#ddd",
-    marginTop: h * 0.02,
+    borderTopColor: pallette.mediumgrey,
   },
-  totalLabel: { fontSize: 14, fontWeight: "600", color: "#000" },
-  totalValue: { fontSize: 16, fontWeight: "bold", color: "#000" },
-  buttonContainer: { flexDirection: "row", justifyContent: "space-between" },
+  totalLabel: { fontSize: 14, fontFamily: semibold, color: pallette.black },
+  totalValue: { fontSize: 16, fontFamily: bold, color: pallette.black },
+  buttonContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 12,
+    marginBottom: 12,
+  },
   cancelButton: {
     flex: 1,
-    paddingVertical: 12,
-    backgroundColor: "#f0f0f0",
+    paddingVertical: 14,
+    backgroundColor: pallette.white,
     borderRadius: 8,
     alignItems: "center",
-    marginRight: 8,
+    borderWidth: 1,
+    borderColor: pallette.primary,
   },
-  cancelText: { fontSize: 16, fontWeight: "600", color: pallette.primary },
+  cancelButtonText: { fontSize: 16, fontFamily: semibold, color: pallette.primary },
   navigateButton: {
     flex: 1,
-    paddingVertical: 12,
-    backgroundColor: "#34A853",
+    paddingVertical: 14,
+    backgroundColor: pallette.primary,
     borderRadius: 8,
     alignItems: "center",
   },
-  navigateText: { fontSize: 16, fontWeight: "600", color: "#fff" },
+  navigateButtonText: { fontSize: 16, fontFamily: semibold, color: pallette.white },
+  startChargeButton: {
+    paddingVertical: 14,
+    backgroundColor: pallette.primary,
+    borderRadius: 8,
+    alignItems: "center",
+    marginTop: 8,
+    minHeight: 50,
+    justifyContent: "center",
+  },
+  startChargeButtonText: { fontSize: 16, fontFamily: semibold, color: pallette.white },
   disabledButton: { opacity: 0.5 },
-  disabledText: { color: "#aaa" },
+  disabledText: { color: pallette.mediumgrey },
 });
 
 export default BookingDetailsComponent;

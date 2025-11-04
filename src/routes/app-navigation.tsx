@@ -32,19 +32,22 @@ import EVChargingStations from '../screens/map/map-card';
 import BookingSuccessPopup from '../extra/BookingSuccessPopup';
 import HelpScreen from '../extra/help';
 import StationsList from '../screens/map/StationList';
-import RouteScreen from '../screens/home/routescreen';
+// import RouteScreen from '../screens/home/routescreen';
 import FeedBackCheckIn from '../screens/station-details/feedbackcheck';
 import WebViewScreen from '../screens/home/WebViewScreen';
 import VehicleScreen from '../screens/devices/vehicle';
 import AddMoney from '../screens/wallet/AddMoney';
 import AboutEvya from '../screens/station-details/AboutEvya';
 import PrivacyPolicy from '../screens/station-details/PrivacyPolicy';
+import { useCharging } from '../contexts/ChargingContext';
 // import BookingSuccessPopup from '../screens/station-details/BookingSuccessPopup';
 
 const Stack = createNativeStackNavigator();
+
 const HomeNav = () => {
+  const {chargingSession} = useCharging();
   return (
-    <Stack.Navigator screenOptions={{headerShown: false}}>
+    <Stack.Navigator screenOptions={{headerShown: false}} initialRouteName={chargingSession ? 'Charging' : 'Home'}>  
       <Stack.Screen name={strings.home} component={Home} />
       <Stack.Screen name={strings.franchises} component={MyFranchises} />
       <Stack.Screen name={strings.account} component={Account} />
@@ -83,7 +86,7 @@ const MapNav = () => {
     title: "Route" 
   }} 
 />
-      <Stack.Screen name={strings.routescreen} component={RouteScreen} />
+      {/* <Stack.Screen name={strings.routescreen} component={RouteScreen} /> */}
      
       
     </Stack.Navigator>

@@ -2,17 +2,21 @@ import React, { useEffect } from "react";
 import { View, Text, Image, TouchableOpacity, StyleSheet } from "react-native";
 import Ionicons from 'react-native-vector-icons/Ionicons';
 import FontAwesome5 from 'react-native-vector-icons/FontAwesome5';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { CommonActions } from "@react-navigation/native";
+import { useDispatch, useSelector } from 'react-redux';
+
 import { w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
 import { nav } from "../../helpers/common-functions";
 import strings from "../../utils/strings";
-import AsyncStorage from "@react-native-async-storage/async-storage";
-import { CommonActions } from "@react-navigation/native";
-import { useDispatch, useSelector } from 'react-redux';
 import { getUserDetails, logout } from '../../redux/AuthSlice';
 import { useAppContext } from '../../contexts/app-context';
 import { ID } from '../../constants/dimensions';
 
+/**
+ * Interface for menu item configuration
+ */
 interface MenuItem {
   id: string;
   title: string;
@@ -21,18 +25,31 @@ interface MenuItem {
   gap?: boolean;
 }
 
-interface AccoutTabsProps {
+/**
+ * Interface for component props
+ */
+interface AccountTabsProps {
   navigation: any;
 }
 
-const AccountTabs: React.FC<AccoutTabsProps> = ({navigation}) => {
+/**
+ * Account Tabs Component
+ * 
+ * Displays user profile information and navigation menu for account-related features
+ * including bookings, vehicles, address, profile, and settings.
+ */
+const AccountTabs: React.FC<AccountTabsProps> = ({ navigation }) => {
   const dispatch = useDispatch();
   const { logout: contextLogout } = useAppContext();
   
-  // ✅ Get all data from Redux only
-  const { user,  vehicles, address, account } = useSelector((state: any) => state.auth);
-const { contextState, } = useAppContext();
-    const { userId, } = contextState;
+  // Get user data from Redux store
+  const { user } = useSelector((state: any) => state.auth);
+  const { contextState } = useAppContext();
+  const { userId } = contextState;
+
+  /**
+   * Navigation menu items configuration
+   */
   const menuItems: MenuItem[] = [
     { 
       id: "1", 
@@ -49,7 +66,7 @@ const { contextState, } = useAppContext();
     },
     { 
       id: "3", 
-      title: "My Devices", 
+      title: "My Vehicles", 
       icon: "car-alt", 
       onPress: () => nav(navigation, strings.devices) 
     },
@@ -93,49 +110,47 @@ const { contextState, } = useAppContext();
     },
   ];
 
-  console.log(userId)
+  /**
+   * Fetch user details when component mounts or userId changes
+   */
   useEffect(() => {
     if (userId && (!user || Object.keys(user).length === 0)) {
-      console.log('Fetching user data for ID:', userId);
       dispatch(getUserDetails(userId));
     }
-  
   }, [userId, user, dispatch]);
 
+  /**
+   * Handle user logout process
+   * Clears storage, resets state, and navigates to landing page
+   */
   const handleLogout = async () => {
     try {
-      // Clear async storage
       await AsyncStorage.removeItem(ID);
-      
-      // Clear Redux state
       dispatch(logout());
-      
-      // Clear Context state
       await contextLogout();
       
-      // Navigate to landing page
       setTimeout(() => {
         navigation.dispatch(
           CommonActions.reset({
             index: 0,
-            routes: [{name: strings.landing}],
+            routes: [{ name: strings.landing }],
           }),
         );
       }, 100);
       
     } catch (error) {
-      console.error('Logout error:', error);
-      // Force navigation even if there's an error
       navigation.dispatch(
         CommonActions.reset({
           index: 0,
-          routes: [{name: strings.landing}],
+          routes: [{ name: strings.landing }],
         }),
       );
     }
   };
 
-  // ✅ Simplified: Get display data from Redux only
+  /**
+   * Get display data for user profile section
+   */
   const getDisplayData = () => {
     if (!user) {
       return { username: "Guest User", mobileNumber: "" };
@@ -169,14 +184,14 @@ const { contextState, } = useAppContext();
         <Ionicons name="chevron-forward" size={20} color="#999" />
       </TouchableOpacity>
 
-      {/* Menu List */}
+      {/* Navigation Menu List */}
       <View style={styles.menuList}>
         {menuItems.map((item) => (
           <TouchableOpacity 
             key={item.id} 
             style={[
               styles.menuItem, 
-              {marginBottom: item.gap ? 20 : 8}
+              { marginBottom: item.gap ? 20 : 8 }
             ]} 
             onPress={item.onPress}
           >
@@ -201,7 +216,7 @@ const { contextState, } = useAppContext();
   );
 };
 
-// Styles (keep the same)
+// Styles kept exactly the same as original
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -248,7 +263,7 @@ const styles = StyleSheet.create({
   },
   menuText: {
     flex: 1,
-    color:'#000',
+    color: '#000',
     fontSize: 16,
   },
   logoutButton: {
@@ -257,7 +272,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: w * 0.04,
     borderRadius: 8,
-    marginTop: 16,
+    marginTop: 8,
   },
   logoutText: {
     fontSize: 16,

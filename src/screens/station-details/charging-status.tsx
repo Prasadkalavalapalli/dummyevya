@@ -1,223 +1,29 @@
-// import React, { useState } from "react";
-// import { View, Text, StyleSheet, TouchableOpacity, Image, Modal } from "react-native";
-// import Svg, { Circle } from "react-native-svg";
-// import { h, w } from "../../constants/dimensions";
-// import { pallette } from "../../utils/pallette";
-
-// interface ChargingStatusProps {
-//   power: number;
-//   percentage: number;
-//   chargingTime: string;
-//   totalTime: string;
-//   cost: string;
-//   totalCost: string;
-//   units: number;
-//   totalUnits: number;
-//   speed: number;
-//   vehicleName: string;
-//   vehicleNumber: string;
-//   onStopCharging: () => void;
-// }
-
-// const ChargingStatus: React.FC<ChargingStatusProps> = ({
-//   power,
-//   percentage,
-//   chargingTime,
-//   totalTime,
-//   cost,
-//   totalCost,
-//   units,
-//   totalUnits,
-//   speed,
-//   vehicleName,
-//   vehicleNumber,
-//   onStopCharging,
-// }) => {
-//   const size = h * 0.25;
-//   const strokeWidth = w * 0.03;
-//   const radius = (size - strokeWidth) / 2;
-//   const circumference = 2 * Math.PI * radius;
-//   const progress = (percentage / 100) * circumference;
-
-//   const [modalVisible, setModalVisible] = useState(false);
-//   const [selectedFeedback, setSelectedFeedback] = useState<string | null>(null);
-
-//   const handleStopCharging = () => {
-//     setModalVisible(true);
-//     onStopCharging();
-//   };
-
-//   return (
-//     <View style={styles.container}>
-//       {/* Circular Progress Indicator */}
-//       <View style={styles.progressContainer}>
-//         <Svg width={size} height={size}>
-//           <Circle
-//             cx={size / 2}
-//             cy={size / 2}
-//             r={radius}
-//             stroke={pallette.mediumgrey}
-//             strokeWidth={strokeWidth}
-//             fill="none"
-//           />
-//           <Circle
-//             cx={size / 2}
-//             cy={size / 2}
-//             r={radius}
-//             stroke={pallette.primary}
-//             strokeWidth={strokeWidth}
-//             strokeDasharray={circumference}
-//             strokeDashoffset={circumference - progress}
-//             strokeLinecap="round"
-//             fill="none"
-//           />
-//         </Svg>
-//         <Image source={require('../../assets/images/icons/charge.png')} style={styles.chargeIcon} />
-//         <Text style={styles.powerText}>{power}</Text>
-//         <Text style={styles.powerTagText}>kW</Text>
-//         <Text style={styles.percentageText}>{percentage}%</Text>
-//       </View>
-
-//       {/* Charging Details */}
-//       <View style={styles.detailsContainer}>
-//         <View style={styles.detailBox}>
-//           <Text style={styles.detailLabel}>Charging Time</Text>
-//           <Text style={styles.detailValue}>
-//             {chargingTime} / {totalTime}
-//           </Text>
-//         </View>
-//         <View style={styles.detailBox}>
-//           <Text style={styles.detailLabel}>Cost</Text>
-//           <Text style={styles.detailValue}>
-//             ₹{cost} / ₹{totalCost}
-//           </Text>
-//         </View>
-//         <View style={styles.detailBox}>
-//           <Text style={styles.detailLabel}>Units</Text>
-//           <Text style={styles.detailValue}>
-//             {units} / {totalUnits}
-//           </Text>
-//         </View>
-//         <View style={styles.detailBox}>
-//           <Text style={styles.detailLabel}>Speed</Text>
-//           <Text style={styles.detailValue}>{speed} kWh</Text>
-//         </View>
-//       </View>
-
-//       {/* Vehicle Info */}
-//       <View style={styles.vehicleContainer}>
-//         <Image
-//           source={require('../../assets/images/curveev.png')} // Replace with actual image
-//           style={styles.vehicleImage}
-//         />
-//         <View>
-//           <Text style={styles.vehicleName}>{vehicleName}</Text>
-//           <Text style={styles.vehicleNumber}>{vehicleNumber}</Text>
-//         </View>
-//       </View>
-
-//       {/* Stop Charging Button */}
-//       <TouchableOpacity style={styles.stopButton} onPress={handleStopCharging}>
-//         <Text style={styles.stopButtonText}>Stop Charging</Text>
-//       </TouchableOpacity>
-
-//       {/* Popup Modal */}
-//       <Modal transparent visible={modalVisible} animationType="fade">
-//         <View style={styles.modalOverlay}>
-//           <View style={styles.modalContainer}>
-//             <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.closeButton}>
-//               <Text style={{ fontSize: 18 }}>✕</Text>
-//             </TouchableOpacity>
-//             <Image
-//               source={require('../../assets/images/icons/charge.png')}
-//               style={{ height: 40, width: 40, marginBottom: 10 }}
-//             />
-//             <Text style={styles.modalTitle}>Thanks for choosing Evya!</Text>
-//             <Text style={styles.modalSubtitle}>GoGreen EV Charging Point</Text>
-
-//             <TouchableOpacity>
-//               <Text style={styles.sessionDetails}>Session Details →</Text>
-//             </TouchableOpacity>
-
-//             <Text style={styles.feedbackTitle}>How was your experience?</Text>
-
-//             {/* Feedback Buttons */}
-//             <View style={styles.feedbackRow}>
-//               {[
-//                 { label: "Excellent", emoji: "😊" },
-//                 { label: "Good", emoji: "🙂" },
-//                 { label: "Bad", emoji: "😐" },
-//                 { label: "Very Bad", emoji: "😡" },
-//               ].map((item, index) => (
-//                 <TouchableOpacity
-//                   key={index}
-//                   style={[
-//                     styles.feedbackButton,
-//                     selectedFeedback === item.label && styles.feedbackButtonActive,
-//                   ]}
-//                   onPress={() => setSelectedFeedback(item.label)}
-//                 >
-//                   <Text style={styles.feedbackEmoji}>{item.emoji}</Text>
-//                   <Text
-//                     style={[
-//                       styles.feedbackLabel,
-//                       selectedFeedback === item.label && { color: pallette.primary },
-//                     ]}
-//                   >
-//                     {item.label}
-//                   </Text>
-//                 </TouchableOpacity>
-//               ))}
-//             </View>
-//           </View>
-//         </View>
-//       </Modal>
-//     </View>
-//   );
-// };
-
-// const styles = StyleSheet.create({
-//   container: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#fff", padding: 20 },
-//   progressContainer: { alignItems: "center", marginBottom: 20 },
-//   chargeIcon: { position: "absolute", top: "20%", height: h * 0.05, width: w * 0.07, resizeMode: 'contain' },
-//   powerText: { position: "absolute", top: "40%", fontSize: 22, fontWeight: "bold", textAlign: "center" },
-//   powerTagText: { position: "absolute", top: "50%", fontSize: 22, fontWeight: "bold", textAlign: "center" },
-//   percentageText: { position: "absolute", top: "65%", fontSize: 16, color: "green", textAlign: "center" },
-//   detailsContainer: { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 20 },
-//   detailBox: { width: "48%", backgroundColor: "#F7F7F7", paddingVertical: h * 0.03, paddingHorizontal: w * 0.03, borderRadius: 8, alignItems: 'flex-start', marginBottom: 10, gap: h * 0.01 },
-//   detailLabel: { fontSize: 14, color: "#777" },
-//   detailValue: { fontSize: 16, fontWeight: "bold" },
-//   vehicleContainer: { flexDirection: "row", alignItems: "center", width: "100%", paddingVertical: h * 0.02, paddingHorizontal: w * 0.03, borderWidth: 1, borderColor: "#ddd", borderRadius: 10, marginBottom: 20 },
-//   vehicleImage: { width: 50, height: 30, marginRight: 10 },
-//   vehicleName: { fontSize: 16, fontWeight: "bold" },
-//   vehicleNumber: { fontSize: 14, color: "#777" },
-//   stopButton: { backgroundColor: pallette.primary, padding: 15, borderRadius: 10, width: "95%", alignItems: "center" },
-//   stopButtonText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
-
-//   // Modal styles
-//   modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center" },
-//   modalContainer: { width: "85%", backgroundColor: "#fff", borderRadius: 20, padding: 20, alignItems: "center" },
-//   closeButton: { position: "absolute", top: 10, right: 10 },
-//   modalTitle: { fontSize: 18, fontWeight: "bold", color: "green", marginTop: 10 },
-//   modalSubtitle: { fontSize: 14, fontWeight: "bold", marginTop: 5 },
-//   sessionDetails: { fontSize: 14, color: pallette.primary, marginVertical: 10 },
-//   feedbackTitle: { fontSize: 14, marginBottom: 10, marginTop: 10 },
-//   feedbackRow: { flexDirection: "row", justifyContent: "space-between", width: "100%", marginBottom: 15 },
-//   feedbackButton: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 10 },
-//   feedbackButtonActive: { backgroundColor: "#F0F8FF" },
-//   feedbackEmoji: { fontSize: 20 },
-//   feedbackLabel: { fontSize: 12, color: "#777", marginTop: 5 },
-// });
-
-// export default ChargingStatus;
-
-import React, { useState } from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Image, Modal } from "react-native";
+import React, { useState, useEffect } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { useNavigation } from "@react-navigation/native";
 import { h, w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
+import { regular, medium, semibold, bold } from "../../utils/fonts";
 import strings from "../../utils/strings";
-import { useNavigation } from "@react-navigation/native";
+import { useAppContext } from "../../contexts/app-context";
+
+import StationsService from "../../axios/Apis";
+import ErrorMessage from "../../extra/errormessages";
+import { useCharging } from "../../contexts/ChargingContext";
+import SessionModel from "../ChargingScreen/SessionModel";
+import { useSelector } from "react-redux";
+
+// ===================================================================
+// INTERFACES
+// ===================================================================
+interface ChargingData {
+  stationName: string;
+  address: string;
+  date: string;
+  timeSlot: string;
+  isCharging: boolean;
+}
 
 interface ChargingStatusProps {
   power: number;
@@ -232,8 +38,78 @@ interface ChargingStatusProps {
   vehicleName: string;
   vehicleNumber: string;
   onStopCharging: () => void;
+  station: any;
+  connector: any;
+  onChargingStarted: (chargingData: ChargingData) => void;
+  onChargingStopped: () => void;
+  isLoading?: boolean;
 }
 
+// ===================================================================
+// CONSTANTS & HELPERS
+// ===================================================================
+const DEFAULT_VALUES = {
+  BOOKING_ID: "--------",
+  STATION_NAME: "--------",
+  STATION_ADDRESS: "--------",
+  STATION_PROVIDER: "--------",
+  COST: "0.00",
+  UNITS: "0.00",
+};
+
+const formatDate = () => {
+  return new Date().toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+const formatTime = () => {
+  return new Date().toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
+const generateBookingId = () => Math.random().toString(36).substring(2, 10).toUpperCase();
+
+// ===================================================================
+// COMPONENTS
+// ===================================================================
+const CircularProgress = ({ size, strokeWidth, percentage, power }: any) => {
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const progress = (percentage / 100) * circumference;
+
+  return (
+    <View style={styles.progressContainer}>
+      <Svg width={size} height={size}>
+        <Circle cx={size / 2} cy={size / 2} r={radius} stroke={pallette.mediumgrey} strokeWidth={strokeWidth} fill="none" />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          stroke={pallette.primary}
+          strokeWidth={strokeWidth}
+          strokeDasharray={circumference}
+          strokeDashoffset={circumference - progress}
+          strokeLinecap="round"
+          fill="none"
+        />
+      </Svg>
+      <Image source={require("../../assets/images/icons/charge.png")} style={styles.chargeIcon} />
+      <Text style={styles.powerText}>{power}</Text>
+      <Text style={styles.powerTagText}>kW</Text>
+      <Text style={styles.percentageText}>{percentage}%</Text>
+    </View>
+  );
+};
+
+// ===================================================================
+// MAIN COMPONENT
+// ===================================================================
 const ChargingStatus: React.FC<ChargingStatusProps> = ({
   power,
   percentage,
@@ -247,54 +123,157 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   vehicleName,
   vehicleNumber,
   onStopCharging,
+  station,
+  connector,
+  onChargingStarted,
+  onChargingStopped,
+  isLoading = false,
 }) => {
-  const size = h * 0.25;
-  const strokeWidth = w * 0.03;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const progress = (percentage / 100) * circumference;
-
-  const [modalVisible, setModalVisible] = useState(false);
+  const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedFeedback, setSelectedFeedback] = useState<string | null>(null);
+  const [alertMessage, setAlertMessage] = useState("");
+  const [isStopping, setIsStopping] = useState(false);
+ const { mobileNumber,user } = useSelector((state: any) => state.auth);
+  const { userId } = useAppContext().contextState;
+  const { startCharging, stopCharging, chargingSession } = useCharging();
+  const navigation = useNavigation();
 
-  const handleStopCharging = () => {
-    setModalVisible(true);
-    onStopCharging();
+  const progressSize = h * 0.25;
+  const progressStrokeWidth = w * 0.03;
+
+  const getEndTime = () => {
+    const now = new Date();
+    now.setMinutes(now.getMinutes() + 30);
+    return now.toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
   };
 
-  const navigation=useNavigation();
+  // Debug logging
+  useEffect(() => {
+    console.log('🔍 ChargingStatus Debug:');
+    console.log('📍 Station from props:', station);
+    console.log('🔌 Connector from props:', connector);
+    console.log('📋 Charging Session from context:', chargingSession);
+  }, [station, connector, chargingSession]);
+
+  // Initialize charging session - Context will handle storage
+  useEffect(() => {
+    if (station && connector && !chargingSession) {     
+      const chargingData = {
+        stationName: station?.name || station?.siteName || "Charging Station",
+        address: station?.address || "Station Address",
+        station: station,
+        connector: connector,
+        bookingId: generateBookingId(),
+      };
+      
+      startCharging(chargingData);
+      
+      // Call the parent callback
+      onChargingStarted({
+        stationName: chargingData.stationName,
+        address: chargingData.address,
+        date: "Today",
+        timeSlot: `${formatTime()} - ${getEndTime()}`,
+        isCharging: true,
+      });
+    }
+  }, [station, connector, chargingSession, onChargingStarted, startCharging]);
+
+  const handleStopCharging = async (): Promise<void> => {
+    if (isStopping) return;
+    
+    setIsStopping(true);
+    
+    try {
+      if (!userId) {
+        setAlertMessage("User ID missing");
+        setIsModalVisible(true);
+        setIsStopping(false);
+        return;
+      }
+
+      if (!connector?.portId) {
+        setAlertMessage("Port info missing");
+        setIsModalVisible(true);
+        setIsStopping(false);
+        return;
+      }
+
+      const stationId = station.chargers[0].stationId;
+      const payload = {
+        stationId,
+        portId: connector.portId,
+        connectorId: connector.slot || connector.connectorId,
+        transactionId:chargingSession?.transactionId,
+        requestType: "RemoteStop",
+        idTag:user.mobileNumber,
+        userId,
+      };
+      const response = await StationsService.occprequests(payload);
+      console.log(payload)
+      if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
+        setAlertMessage("Charging stopped successfully");
+        setIsModalVisible(true);
+        console.log(response.data)
+        // Clear everything
+        await stopCharging();
+        onChargingStopped();
+        onStopCharging?.();
+        setIsModalVisible(true);
+      } else {
+        setAlertMessage(response.data?.message || "Stop request failed");
+        
+      }
+    } catch (err: any) {
+      console.error('❌ Error stopping charging:', err);
+      setAlertMessage("Error stopping charging. Please try again.");
+      setIsModalVisible(true);
+    } finally {
+      setIsStopping(false);
+    }
+  };
+
+  const handleFeedbackSelect = (feedback: string) => setSelectedFeedback(feedback);
+  
+  const handleModalClose = () => {
+    setIsModalVisible(false);
+    navigation.navigate(strings.home as never);
+  };
+
+  // Use data from chargingSession if available, otherwise use props
+  const currentStation = chargingSession?.station || station;
+  const currentConnector = chargingSession?.connector || connector;
+
+  const sessionData = {
+    bookingId: chargingSession?.bookingId || generateBookingId(),
+    date: formatDate(),
+    time: formatTime(),
+    stationName: currentStation?.name || chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
+    stationAddress: currentStation?.address || chargingSession?.address || DEFAULT_VALUES.STATION_ADDRESS,
+    stationProvider: currentStation?.managerName || DEFAULT_VALUES.STATION_PROVIDER,
+    chargingCost: cost || DEFAULT_VALUES.COST,
+    totalCost: totalCost || DEFAULT_VALUES.COST,
+    units: units || DEFAULT_VALUES.UNITS,
+  };
+
+  if (isLoading) {
+    return (
+      <View style={styles.container}>
+        <Text>Loading charging session...</Text>
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      {/* Circular Progress Indicator */}
-      <View style={styles.progressContainer}>
-        <Svg width={size} height={size}>
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={pallette.mediumgrey}
-            strokeWidth={strokeWidth}
-            fill="none"
-          />
-          <Circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            stroke={pallette.primary}
-            strokeWidth={strokeWidth}
-            strokeDasharray={circumference}
-            strokeDashoffset={circumference - progress}
-            strokeLinecap="round"
-            fill="none"
-          />
-        </Svg>
-        <Image source={require('../../assets/images/icons/charge.png')} style={styles.chargeIcon} />
-        <Text style={styles.powerText}>{power}</Text>
-        <Text style={styles.powerTagText}>kW</Text>
-        <Text style={styles.percentageText}>{percentage}%</Text>
-      </View>
+      {alertMessage ? <ErrorMessage message={alertMessage} /> : null}
+      <CircularProgress size={progressSize} strokeWidth={progressStrokeWidth} percentage={percentage} power={power} />
 
-      {/* Charging Details */}
+      {/* Details */}
       <View style={styles.detailsContainer}>
         <View style={styles.detailBox}>
           <Text style={styles.detailLabel}>Charging Time</Text>
@@ -320,299 +299,178 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         </View>
       </View>
 
-      {/* Vehicle Info */}
+      {/* Vehicle */}
       <View style={styles.vehicleContainer}>
-        <Image
-          source={require('../../assets/images/curveev.png')} // Replace with actual image
-          style={styles.vehicleImage}
-        />
+        <Image source={require("../../assets/images/curveev.png")} style={styles.vehicleImage} />
         <View>
           <Text style={styles.vehicleName}>{vehicleName}</Text>
           <Text style={styles.vehicleNumber}>{vehicleNumber}</Text>
         </View>
       </View>
 
-      {/* Stop Charging Button */}
-      <TouchableOpacity style={styles.stopButton} onPress={handleStopCharging}>
-        <Text style={styles.stopButtonText}>Stop Charging</Text>
-      </TouchableOpacity>
-
-      {/* Popup Modal */}
-    {/* Popup Modal */}
-<Modal transparent visible={modalVisible} animationType="fade">
-  <View style={styles.modalOverlay}>
-    <View style={styles.modalContainer}>
-      <TouchableOpacity onPress={() => navigation.navigate(strings.home)} style={styles.closeButton}>
-        <Text style={{ fontSize: 18 }}>✕</Text>
-      </TouchableOpacity>
-      <Image
-        source={require('../../assets/images/icons/charge.png')}
-        style={{ height: 40, width: 40, marginBottom: 10 }}
-      />
-      <Text style={styles.modalTitle}>Thanks for choosing Evya!</Text>
-      
-      {/* Session Details Section - Matching your screenshot design */}
-      <View style={styles.sessionDetailsContainer}>
-        {/* Booking ID and Date Row */}
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Booking ID:</Text>
-          <Text style={styles.detailValue}>12345678</Text>
-        </View>
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Date:</Text>
-          <Text style={styles.detailValue}>Sep 07, 2024 | 12:55pm</Text>
-        </View>
-
-        {/* Date Box with SEP 08 Wednesday */}
-        <View style={styles.dateContainer}>
-          <View style={styles.monthDayContainer}>
-            <Text style={styles.monthText}>SEP</Text>
-            <Text style={styles.dayText}>08</Text>
-          </View>
-          <View style={styles.dateInfoContainer}>
-            <Text style={styles.dayNameText}>Wednesday</Text>
-            <Text style={styles.timeText}>12:15 am – 12:45 am</Text>
-            <Text style={styles.durationText}>45 Min</Text>
-          </View>
-        </View>
-
-        {/* Location Details */}
-        <View style={styles.locationContainer}>
-          <Text style={styles.stationName}>GoGreen EV Charging Point</Text>
-          <Text style={styles.stationAddress}>Kobe Number & Linkedin Office Flying</Text>
-          <Text style={styles.stationProvider}>Refs Group, GoGreen EV Mercedes - -</Text>
-        </View>
-
-        {/* Cost Details */}
-        <View style={styles.costContainer}>
-          <View style={styles.costRow}>
-            <Text style={styles.costLabel}>Charging Cost</Text>
-            <Text style={styles.costValue}>₹ 20.00</Text>
-          </View>
-          <View style={styles.costRow}>
-            <Text style={styles.costLabel}>GET</Text>
-            <Text style={styles.costValue}>₹ 2.50</Text>
-          </View>
-          <View style={styles.totalCostRow}>
-            <Text style={styles.totalCostLabel}>Total (Pass via Wallet)</Text>
-            <Text style={styles.totalCostValue}>₹ 22.50</Text>
-          </View>
-        </View>
-      </View>
-
-      <Text style={styles.feedbackTitle}>How was your experience?</Text>
-
-      {/* Feedback Buttons */}
-      <View style={styles.feedbackRow}>
-        {[
-          { label: "Excellent", emoji: "😊" },
-          { label: "Good", emoji: "🙂" },
-          { label: "Bad", emoji: "😐" },
-          { label: "Very Bad", emoji: "😡" },
-        ].map((item, index) => (
-          <TouchableOpacity
-            key={index}
-            style={[
-              styles.feedbackButton,
-              selectedFeedback === item.label && styles.feedbackButtonActive,
-            ]}
-            onPress={() => setSelectedFeedback(item.label)}
-          >
-            <Text style={styles.feedbackEmoji}>{item.emoji}</Text>
-            <Text
-              style={[
-                styles.feedbackLabel,
-                selectedFeedback === item.label && { color: pallette.primary },
-              ]}
-            >
-              {item.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-      
-      {/* Close Button at Bottom */}
+      {/* Stop Button */}
       <TouchableOpacity 
-        style={styles.bottomCloseButton} 
-        onPress={() => navigation.navigate(strings.home)}
+        style={[styles.stopButton, isStopping && styles.stopButtonDisabled]} 
+        onPress={handleStopCharging}
+        disabled={isStopping}
       >
-        <Text style={styles.bottomCloseButtonText}>Close</Text>
+        <Text style={styles.stopButtonText}>
+          {isStopping ? "Stopping..." : "Stop Charging"}
+        </Text>
       </TouchableOpacity>
-    </View>
-  </View>
-</Modal>
+
+      {/* Modal Component */}
+      <SessionModel
+        isVisible={isModalVisible}
+        onClose={handleModalClose}
+        selectedFeedback={selectedFeedback}
+        onFeedbackSelect={handleFeedbackSelect}
+        sessionData={sessionData}
+        chargingTime={chargingTime}
+        getEndTime={getEndTime}
+      />
     </View>
   );
 };
 
-const styles = StyleSheet.create({
-  container: { flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: "#fff", padding: 20 },
-  progressContainer: { alignItems: "center", marginBottom: 20 },
-  chargeIcon: { position: "absolute", top: "20%", height: h * 0.05, width: w * 0.07, resizeMode: 'contain' },
-  powerText: { position: "absolute", top: "40%", fontSize: 22, fontWeight: "bold", textAlign: "center" },
-  powerTagText: { position: "absolute", top: "50%", fontSize: 22, fontWeight: "bold", textAlign: "center" },
-  percentageText: { position: "absolute", top: "65%", fontSize: 16, color: "green", textAlign: "center" },
-  detailsContainer: { width: "100%", flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", marginBottom: 20 },
-  detailBox: { width: "48%", backgroundColor: "#F7F7F7", paddingVertical: h * 0.03, paddingHorizontal: w * 0.03, borderRadius: 8, alignItems: 'flex-start', marginBottom: 10, gap: h * 0.01 },
-  detailLabel: { fontSize: 14, color: "#777" },
-  detailValue: { fontSize: 16, fontWeight: "bold" },
-  vehicleContainer: { flexDirection: "row", alignItems: "center", width: "100%", paddingVertical: h * 0.02, paddingHorizontal: w * 0.03, borderWidth: 1, borderColor: "#ddd", borderRadius: 10, marginBottom: 20 },
-  vehicleImage: { width: 50, height: 30, marginRight: 10 },
-  vehicleName: { fontSize: 16, fontWeight: "bold" },
-  vehicleNumber: { fontSize: 14, color: "#777" },
-  stopButton: { backgroundColor: pallette.primary, padding: 15, borderRadius: 10, width: "95%", alignItems: "center" },
-  stopButtonText: { color: "#fff", fontSize: 16, fontWeight: "bold" },
+export default ChargingStatus;
 
-  // Modal styles
-  modalOverlay: { flex: 1, backgroundColor: "rgba(0,0,0,0.5)", justifyContent: "center", alignItems: "center" },
-  modalContainer: { width: "85%", backgroundColor: "#fff", borderRadius: 20, padding: 20, alignItems: "center" },
-  closeButton: { position: "absolute", top: 10, right: 10 },
-  modalTitle: { fontSize: 18, fontWeight: "bold", color: "green", marginTop: 10, marginBottom: 10 },
-  
-  // Session Details Styles - Matching screenshot design
-  sessionDetailsContainer: { 
-    width: "100%", 
-    backgroundColor: "#F8F9FA", 
-    padding: 16, 
-    borderRadius: 12, 
-    marginVertical: 10,
-    borderWidth: 1,
-    borderColor: "#E9ECEF"
+// ===================================================================
+// STYLES
+// ===================================================================
+const styles = StyleSheet.create({ 
+  container: { 
+    flex: 1, 
+    alignItems: "center", 
+    justifyContent: "center", 
+    backgroundColor: pallette.white, 
+    padding: 20 
   },
-  detailRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 8,
-    width: "100%"
+  noSessionText: {
+    fontSize: 18,
+    fontFamily: bold,
+    color: pallette.black,
+    marginBottom: 10,
   },
-  // Date Container Styles
-  dateContainer: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "#DEE2E6",
-    marginVertical: 12
-  },
-  monthDayContainer: {
-    alignItems: "center",
-    marginRight: 15,
-    paddingRight: 15,
-    borderRightWidth: 1,
-    borderRightColor: "#DEE2E6"
-  },
-  monthText: {
+  noSessionSubtext: {
     fontSize: 14,
-    fontWeight: "600",
-    color: "#6C757D",
-    marginBottom: 2
+    fontFamily: regular,
+    color: pallette.grey,
+    marginBottom: 20,
+    textAlign: 'center',
   },
-  dayText: {
-    fontSize: 20,
-    fontWeight: "bold",
-    color: "#212529"
+  homeButton: {
+    backgroundColor: pallette.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 30,
+    borderRadius: 10,
   },
-  dateInfoContainer: {
-    flex: 1
-  },
-  dayNameText: {
+  homeButtonText: {
+    color: pallette.white,
     fontSize: 16,
-    fontWeight: "600",
-    color: "#212529",
-    marginBottom: 4
+    fontFamily: bold,
   },
-  timeText: {
-    fontSize: 14,
-    color: "#495057",
-    marginBottom: 2
+  progressContainer: { 
+    alignItems: "center", 
+    marginBottom: 20 
   },
-  durationText: {
-    fontSize: 13,
-    color: "#6C757D"
+  chargeIcon: { 
+    position: "absolute", 
+    top: "20%", 
+    height: h * 0.05, 
+    width: w * 0.07, 
+    resizeMode: 'contain' 
   },
-  // Location Styles
-  // locationContainer: {
-  //   marginBottom: 12
-  // },
-  stationName: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#212529",
-    marginBottom: 4
+  powerText: { 
+    position: "absolute", 
+    top: "40%", 
+    fontSize: 22, 
+    fontFamily: bold, 
+    textAlign: "center",
+    color: pallette.black
   },
-  stationAddress: {
-    fontSize: 14,
-    color: "#495057",
-    marginBottom: 2
-  },
-  stationProvider: {
-    fontSize: 13,
-    color: "#6C757D"
-  },
-  // Cost Styles
-  costContainer: {
-    borderTopWidth: 1,
-    borderTopColor: "#DEE2E6",
-    paddingTop: 12,
-    marginTop: 8
-  },
-  costRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginBottom: 6
-  },
-  costLabel: {
-    fontSize: 14,
-    color: "#495057"
-  },
-  costValue: {
-    fontSize: 14,
-    fontWeight: "500",
-    color: "#212529"
-  },
-  totalCostRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 8,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: "#E9ECEF"
-  },
-  totalCostLabel: {
-    fontSize: 15,
-    fontWeight: "600",
-    color: "#212529"
-  },
-  totalCostValue: {
-    fontSize: 15,
-    fontWeight: "bold",
-    color: "#212529"
-  },
-  
-  feedbackTitle: { fontSize: 14, marginBottom: 10, marginTop: 10, fontWeight: "600" },
-  feedbackRow: { flexDirection: "row", justifyContent: "space-between", width: "100%", marginBottom: 15 },
-  feedbackButton: { flex: 1, alignItems: "center", paddingVertical: 10, borderRadius: 10 },
-  feedbackButtonActive: { backgroundColor: "#F0F8FF" },
-  feedbackEmoji: { fontSize: 20 },
-  feedbackLabel: { fontSize: 12, color: "#777", marginTop: 5 },
-  
-  // Bottom Close Button
-  bottomCloseButton: { 
-    backgroundColor: pallette.primary, 
-    paddingVertical: 12, 
-    paddingHorizontal: 30, 
-    borderRadius: 10, 
-    marginTop: 10,
-    width: "100%",
-    alignItems: "center"
-  },
-  bottomCloseButtonText: { 
-    color: "#fff", 
+  powerTagText: { 
+    position: "absolute", 
+    top: "50%", 
     fontSize: 16, 
-    fontWeight: "bold" 
+    fontFamily: medium, 
+    textAlign: "center",
+    color: pallette.black
+  },
+  percentageText: { 
+    position: "absolute", 
+    top: "65%", 
+    fontSize: 16, 
+    fontFamily: medium,
+    color: pallette.primary, 
+    textAlign: "center" 
+  },
+  detailsContainer: { 
+    width: "100%", 
+    flexDirection: "row", 
+    flexWrap: "wrap", 
+    justifyContent: "space-between", 
+    marginBottom: 20 
+  },
+  detailBox: { 
+    width: "48%", 
+    backgroundColor: pallette.lightgrey, 
+    paddingVertical: h * 0.03, 
+    paddingHorizontal: w * 0.03, 
+    borderRadius: 8, 
+    alignItems: 'flex-start', 
+    marginBottom: 10, 
+    gap: h * 0.01 
+  },
+  detailLabel: { 
+    fontSize: 14, 
+    fontFamily: regular,
+    color: pallette.grey 
+  },
+  detailValue: { 
+    fontSize: 16, 
+    fontFamily: semibold,
+    color: pallette.black
+  },
+  vehicleContainer: { 
+    flexDirection: "row", 
+    alignItems: "center", 
+    width: "100%", 
+    paddingVertical: h * 0.02, 
+    paddingHorizontal: w * 0.03, 
+    borderWidth: 1, 
+    borderColor: pallette.mediumgrey, 
+    borderRadius: 10, 
+    marginBottom: 20 
+  },
+  vehicleImage: { 
+    width: 50, 
+    height: 30, 
+    marginRight: 10 
+  },
+  vehicleName: { 
+    fontSize: 16, 
+    fontFamily: semibold,
+    color: pallette.black
+  },
+  vehicleNumber: { 
+    fontSize: 14, 
+    fontFamily: regular,
+    color: pallette.grey 
+  },
+  stopButton: { 
+    backgroundColor: pallette.primary, 
+    padding: 15, 
+    borderRadius: 10, 
+    width: "95%", 
+    alignItems: "center" 
+  },
+  stopButtonDisabled: {
+    backgroundColor: pallette.mediumgrey,
+  },
+  stopButtonText: { 
+    color: pallette.white, 
+    fontSize: 16, 
+    fontFamily: bold 
   },
 });
-
-export default ChargingStatus;

@@ -1,6 +1,6 @@
 import React, {useState} from 'react';
 import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
-import {h, w} from '../constants/dimensions';
+import {h} from '../constants/dimensions';
 import {adjust} from '../helpers/common-functions';
 import {medium} from '../utils/fonts';
 import {pallette} from '../utils/pallette';
@@ -13,13 +13,16 @@ interface TopTabsProps {
 const TopTabs: React.FC<TopTabsProps> = ({tabs, onTabChange}) => {
   const [activeTab, setActiveTab] = useState(0);
 
-  const handleTabPress = (index: number) => {
-  setActiveTab(index);
-  if (onTabChange) {
-    onTabChange(tabs[index]); // send tab name instead of index
-  }
-};
-
+  /**
+   * Handle tab press and notify parent component
+   */
+  const handleTabPress = (index: number): void => {
+    setActiveTab(index);
+    // Send the index to parent component, not the tab name
+    if (onTabChange) {
+      onTabChange(index);
+    }
+  };
 
   return (
     <View style={styles.tabContainer}>
@@ -28,6 +31,7 @@ const TopTabs: React.FC<TopTabsProps> = ({tabs, onTabChange}) => {
           key={index}
           style={styles.tabWrapper}
           onPress={() => handleTabPress(index)}
+          activeOpacity={0.7}
         >
           <Text
             style={[
@@ -51,7 +55,7 @@ const styles = StyleSheet.create({
     borderColor: pallette.grey,
   },
   tabWrapper: {
-    flex: 1, // evenly distribute space
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: h * 0.012,

@@ -9,20 +9,44 @@ import {
 } from "react-native";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import { pallette } from "../../utils/pallette";
-import { bold, regular } from "../../utils/fonts";
+import { bold, regular, medium } from "../../utils/fonts";
 
-const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
+// =============================================================================
+// INTERFACE DEFINITIONS
+// =============================================================================
+
+/**
+ * Props for Booking Success Popup Component
+ */
+interface BookingSuccessPopupProps {
+  visible: boolean;
+  onClose: () => void;
+  bookingData: any;
+}
+
+// =============================================================================
+// COMPONENT: BOOKING SUCCESS POPUP
+// =============================================================================
+
+/**
+ * Displays booking confirmation details in a modal popup after successful reservation
+ */
+const BookingSuccessPopup: React.FC<BookingSuccessPopupProps> = ({ 
+  visible, 
+  onClose, 
+  bookingData 
+}) => {
   const {
-    bookingId = "12345678",
-    day = "Wednesday",
-    timeSlot = "12:15 am - 12:45 am",
-    duration = "45 Mins",
-    stationName = "GoGreen EV Charging Point",
-    address = "Road Number 12, Indian Oil Petrol Pump Indira Nagar, Gachibowli, Hyderabad - 50...",
-    connectorType = "CCS2",
-    price = "₹20/kW",
-    powerLevel = "Upto 60 kW",
-    totalCost = "₹22.50"
+    bookingId = "--------",
+    day = "--------",
+    timeSlot = "--------",
+    duration = "--------",
+    stationName = "--------",
+    address = "--------",
+    connectorType = "--------",
+    price = "--------",
+    powerLevel = "--------",
+    totalCost = "--------"
   } = bookingData || {};
 
   return (
@@ -32,38 +56,37 @@ const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
       animationType="slide"
       onRequestClose={onClose}
     >
-      <View style={styles.modalContainer}>
+      <View style={styles.modalOverlay}>
         <View style={styles.modalContent}>
-          {/* Header */}
+          {/* Header Section */}
           <View style={styles.header}>
             <Text style={styles.successTitle}>Booking Successful!</Text>
             <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Icon name="close" size={24} color="#000" />
+              <Icon name="close" size={24} color={pallette.black} />
             </TouchableOpacity>
           </View>
 
-          <ScrollView contentContainerStyle={styles.scrollContent}>
+          <ScrollView 
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+          >
             {/* Booking ID */}
             <Text style={styles.bookingId}>Booking ID: {bookingId}</Text>
 
-            {/* Divider */}
             <View style={styles.divider} />
 
-            {/* Day */}
+            {/* Date and Time Information */}
             <Text style={styles.day}>{day}</Text>
-            
-            {/* Time and Duration */}
             <Text style={styles.time}>{timeSlot}</Text>
             <Text style={styles.duration}>{duration}</Text>
 
-            {/* Divider */}
             <View style={styles.divider} />
 
             {/* Station Details */}
             <Text style={styles.stationName}>{stationName}</Text>
             <Text style={styles.address}>{address}</Text>
 
-            {/* Charger Details Table */}
+            {/* Charger Specifications */}
             <View style={styles.chargerTable}>
               <View style={styles.tableRow}>
                 <Text style={styles.connectorType}>{connectorType}</Text>
@@ -72,16 +95,15 @@ const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
               </View>
             </View>
 
-            {/* Divider */}
             <View style={styles.divider} />
 
-            {/* Total Cost */}
+            {/* Cost Summary */}
             <Text style={styles.totalCostLabel}>Total Charging Cost</Text>
-            {/* Total Cost Amount */}
             <Text style={styles.totalCostAmount}>{totalCost}</Text>
-             {/* Divider */}
+            
             <View style={styles.divider} />
-            {/* Links */}
+            
+            {/* Action Links */}
             <View style={styles.linksContainer}>
               <TouchableOpacity style={styles.linkButton}>
                 <Text style={styles.linkText}>View T&C</Text>
@@ -93,9 +115,6 @@ const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
                 <Text style={styles.linkText}>Navigate</Text>
               </TouchableOpacity>
             </View>
-
-           
-
           </ScrollView>
         </View>
       </View>
@@ -103,8 +122,12 @@ const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
   );
 };
 
+// =============================================================================
+// STYLES
+// =============================================================================
+
 const styles = StyleSheet.create({
-  modalContainer: {
+  modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0, 0, 0, 0.5)",
     justifyContent: "center",
@@ -112,7 +135,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   modalContent: {
-    backgroundColor: "#fff",
+    backgroundColor: pallette.white,
     borderRadius: 12,
     width: "100%",
     maxHeight: "80%",
@@ -124,12 +147,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#eee",
+    borderBottomColor: pallette.mediumgrey,
   },
   successTitle: {
     fontSize: 20,
     fontFamily: bold,
-    color: "#000",
+    color: pallette.black,
   },
   closeButton: {
     padding: 4,
@@ -139,53 +162,53 @@ const styles = StyleSheet.create({
   },
   bookingId: {
     fontSize: 16,
-    color: "#666",
+    fontFamily: regular,
+    color: pallette.grey,
     textAlign: "center",
     marginBottom: 16,
-    fontFamily: regular,
   },
   divider: {
     height: 1,
-    backgroundColor: "#ddd",
+    backgroundColor: pallette.mediumgrey,
     marginVertical: 16,
   },
   day: {
     fontSize: 18,
     fontFamily: bold,
-    color: "#000",
+    color: pallette.black,
     marginBottom: 8,
     textAlign: "center",
   },
   time: {
     fontSize: 16,
     fontFamily: regular,
-    color: "#000",
+    color: pallette.black,
     textAlign: "center",
     marginBottom: 4,
   },
   duration: {
     fontSize: 14,
-    color: "#666",
     fontFamily: regular,
+    color: pallette.grey,
     textAlign: "center",
     marginBottom: 16,
   },
   stationName: {
     fontSize: 16,
     fontFamily: bold,
-    color: "#000",
+    color: pallette.black,
     marginBottom: 8,
   },
   address: {
     fontSize: 14,
-    color: "#666",
     fontFamily: regular,
+    color: pallette.grey,
     lineHeight: 20,
     marginBottom: 16,
   },
   chargerTable: {
     borderWidth: 1,
-    borderColor: "#ddd",
+    borderColor: pallette.mediumgrey,
     borderRadius: 8,
     marginBottom: 16,
   },
@@ -197,27 +220,27 @@ const styles = StyleSheet.create({
   connectorType: {
     fontSize: 16,
     fontFamily: regular,
-    color: "#000",
+    color: pallette.black,
     flex: 1,
   },
   price: {
     fontSize: 16,
     fontFamily: regular,
-    color: "#000",
+    color: pallette.black,
     flex: 1,
     textAlign: "center",
   },
   powerLevel: {
     fontSize: 16,
     fontFamily: bold,
-    color: "#000",
+    color: pallette.black,
     flex: 1,
     textAlign: "right",
   },
   totalCostLabel: {
     fontSize: 16,
     fontFamily: regular,
-    color: "#000",
+    color: pallette.black,
     marginBottom: 12,
   },
   linksContainer: {
@@ -230,8 +253,8 @@ const styles = StyleSheet.create({
   },
   linkText: {
     fontSize: 14,
-    color: pallette.primary,
     fontFamily: regular,
+    color: pallette.primary,
   },
   totalCostAmount: {
     fontSize: 20,

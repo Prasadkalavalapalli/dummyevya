@@ -12,19 +12,21 @@ import { nav } from '../../helpers/common-functions';
 import strings from '../../utils/strings';
 import { useAppContext } from '../../contexts/app-context';
 import FilterTabs from './FilterTabs';
-import HorizontalChargers from '../map/map-card';
+
 import { getUserDetails } from '../../redux/AuthSlice';
 
 // Memoize heavy components to prevent unnecessary re-renders
 const MemoizedCarList = React.memo(CarList);
 const MemoizedMapSection = React.memo(MapSection);
 const MemoizedFilterTabs = React.memo(FilterTabs);
-const MemoizedHorizontalChargers = React.memo(HorizontalChargers);
+// const MemoizedBanner = React.memo(null);
 
 const Home = ({ navigation }: any) => {
   const dispatch = useDispatch();
   const { contextState } = useAppContext();
   const { userId } = contextState;
+  
+ 
 
   // Get data from Redux store
   const { vehicles, user, loading, userDataLoaded } = useSelector((state: any) => ({
@@ -39,12 +41,13 @@ const Home = ({ navigation }: any) => {
   useFocusEffect(
     useCallback(() => {
       if (userId && (!user || Object.keys(user).length === 0)) {
-        console.log('Fetching user data for ID:', userId);
         dispatch(getUserDetails(userId));
       }
     }, [userId, user, dispatch])
   );
 
+  
+ 
   // Show loading state if data is being fetched
   if (loading && !userDataLoaded) {
     return (
@@ -80,7 +83,7 @@ const Home = ({ navigation }: any) => {
         />
         <MemoizedFilterTabs />
         <MemoizedMapSection moveToMaps={() => nav(navigation, strings.maptab)} />
-        {/* <MemoizedHorizontalChargers /> */}
+         
       </RootScroll>
     </>
   );
