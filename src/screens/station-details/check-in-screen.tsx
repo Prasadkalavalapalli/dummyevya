@@ -2,11 +2,10 @@ import {StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import React, {useEffect, useState} from 'react';
 import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
-import TopTabs from '../../components/top-tabs';
 import {pallette} from '../../utils/pallette';
 import {adjust, nav} from '../../helpers/common-functions';
 import {medium} from '../../utils/fonts';
-import {h} from '../../constants/dimensions';
+import {h, w} from '../../constants/dimensions';
 import strings from '../../utils/strings';
 import {TextInput} from 'react-native-paper';
 import { SafeAreaView } from 'react-native';
@@ -14,34 +13,284 @@ import { useNavigation } from '@react-navigation/native';
 import StationsService from '../../axios/Apis';
 import { useAppContext } from '../../contexts/app-context';
 import ErrorMessage from '../../extra/errormessages';
+import Slider from '@react-native-community/slider';
+import BookingSuccessPopup from '../../extra/BookingSuccessPopup';
+import { useSelector } from 'react-redux';
+
+// Custom Tabs Component
+const CustomTabs = ({ 
+  tabs, 
+  onTabChange, 
+  activeTab = 0 
+}: { 
+  tabs: string[], 
+  onTabChange: (index: number) => void, 
+  activeTab?: number 
+}) => {
+  return (
+    <View style={customTabStyles.container}>
+      {tabs.map((tab, index) => (
+        <TouchableOpacity
+          key={index}
+          style={[
+            customTabStyles.tab,
+            activeTab === index ? customTabStyles.activeTab : customTabStyles.inactiveTab,
+          ]}
+          onPress={() => onTabChange(index)}>
+          <Text
+            style={[
+              customTabStyles.tabText,
+              activeTab === index ? customTabStyles.activeTabText : customTabStyles.inactiveTabText,
+            ]}>
+            {tab}
+          </Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+};
+
+const customTabStyles = StyleSheet.create({
+  container: {
+    flexDirection: 'row',
+    backgroundColor: pallette.lightgrey,
+    borderRadius: 10,
+    padding: 4,
+    marginHorizontal: 15,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    borderRadius: 10,
+  },
+  activeTab: {
+    backgroundColor: pallette.primary,
+    borderRadius: 10,
+  },
+  inactiveTab: {
+    backgroundColor: 'transparent',
+  },
+  tabText: {
+    fontSize: adjust(14),
+    fontFamily: medium,
+  },
+  activeTabText: {
+    color: pallette.white,
+    fontWeight: 'bold',
+  },
+  inactiveTabText: {
+    color: pallette.grey,
+  },
+});
 
 const CheckIn = ({route}: any) => {
   const navigation = useNavigation();
   const { contextState } = useAppContext();
   const { userId } = contextState;
+  const { user } = useSelector((state: any) => state.auth);
   
   // State management
   const [input, setInput] = useState('');
   const [activeTab, setActiveTab] = useState(0);
   const [alertMsg, setAlertMsg] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [wallet, setWallet] = useState([]);
-  
-  // Constants for charging calculation
-  const unitRate = 10; // ₹10 per unit
-  const batteryCapacity = 50; // 50 kWh battery capacity
-  const powerRate = 40; // 7 kW charger power rate (kW)
-  const tabs = ['By Price', 'By Units', 'By %'];
-  const { station, connector, payload } = route.params || {};
+  const [wallet, setWallet] = useState<any>({});
+  const [sliderValue, setSliderValue] = useState(0);
+  const [apiData, setApiData] = useState<any>(null);
+  const [isEditing, setIsEditing] = useState(false);
+  const [showSuccessPopup, setShowSuccessPopup] = useState<boolean>(false);
+  const [bookingData, setBookingData] = useState<any>(null);
+  const [selectedSlot, setSelectedSlot] = useState<string | null>(null);
+  const [portAvailability, setPortAvailability] = useState<any>(null);
+  const [maxAvailableTime, setMaxAvailableTime] = useState(480); // Default 8 hours
 
-  const chargetime = payload?.durationMinutes || 0; // Available charging time in minutes
+  // Constants for charging calculation
+  const tabs = ['By Time', 'By Units', 'By Price'];
+  const { station, connector, payload, initialTime, button, Charger } = route.params || {};
+  const charger=Charger;
+  const initialChargetime = initialTime || payload?.durationMinutes || 0;
+
+  // Get dynamic values from connector and station
+  const portCapacity = connector?.powerCapacity || 7; // kW
+  
+  const getPricePerUnit = (): number => {
+    const priceString = connector?.price || station?.pricePerUnit || "20";
+    
+    if (typeof priceString === 'string') {
+      const match = priceString.match(/(\d+\.?\d*)/);
+      return match ? parseFloat(match[1]) : 0;
+    }
+    
+    return typeof priceString === 'number' ? priceString : 0;
+  };
+
+  const pricePerUnit = getPricePerUnit();
+
+  // Time configuration
+  const TIME_CONFIG = {
+    INTERVAL_MINUTES: 30
+  };
+
+  /**
+   * Format minutes into hours and minutes representation
+   */
+  const formatTime = (minutes: number): string => {
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    
+    if (hours === 0) return `${mins}m`;
+    if (mins === 0) return `${hours}h`;
+    
+    return `${hours}h ${mins}m`;
+  };
+
+  /**
+   * Fetches availability for a specific port
+   */
+  const fetchPortAvailability = async (portId: string) => {
+    try {
+      setIsLoading(true);
+      const response = await StationsService.portavaliablity(portId);
+
+      if (response.data && response.data.portId) {
+        const availabilityData = {
+          portId: response.data.portId,
+          status: response.data.status,
+          durationHours: response.data.durationHours || 0,
+          durationMinutes: response.data.durationMinutes || 0,
+          calculatedAmount: response.data.calculatedAmount,
+          unitsConsumed: response.data.unitsConsumed || 0.0,
+          billingUnits: response.data.billingUnits,
+          max_power_kW: response.data.max_power_kW || 0.0,
+          billingAmount: response.data.billingAmount || 0.0,
+          durationText: response.data.durationText
+        };
+
+        setPortAvailability(availabilityData);
+        
+        const availableMinutes = availabilityData.durationMinutes || availabilityData.durationHours * 60 || 480;
+        setMaxAvailableTime(Math.min(availableMinutes, 480));
+        
+        return availabilityData;
+      } else {
+        return null;
+      }
+    } catch (error) {
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  /**
+   * API for charging calculations
+   */
+  const calculateCharging = async (value: number, type: string): Promise<any> => {
+    try {
+      let requestBody: any = {};
+      
+      switch (type) {
+        case 'price':
+          requestBody.amount = Math.max(value, 50);
+          break;
+        case 'units':
+          requestBody.units = Math.max(value, 0.1);
+          break;
+        case 'time':
+          requestBody.timeInHours = Math.max(value / 60, 5/60);
+          break;
+      }
+      
+      const response = await StationsService.calculateCharging(
+        portCapacity,
+        pricePerUnit,
+        requestBody
+      );
+      
+      return response.data;
+      
+    } catch (error) {
+      throw new Error('Calculation failed');
+    }
+  };
+
+  /**
+   * Call API when input changes
+   */
+  useEffect(() => {
+    if ((input && activeTab !== 0) || (activeTab === 0 && sliderValue > 0)) {
+      callCalculationAPI();
+    }
+  }, [input, activeTab, sliderValue]);
+
+  /**
+   * Initialize with initial time if provided and fetch port availability
+   */
+  useEffect(() => {
+    const initializeData = async () => {
+      if (connector?.portId) {
+        await fetchPortAvailability(connector.portId);
+      }
+      
+      if (initialChargetime > 0 && !apiData) {
+        const initialTimeToSet = Math.min(initialChargetime, maxAvailableTime);
+        setSliderValue(initialTimeToSet);
+        handleTimeSliderChange(initialTimeToSet);
+      }
+    };
+
+    initializeData();
+  }, [initialChargetime, connector?.portId]);
+
+  const handlePopupClose = (): void => {
+    setShowSuccessPopup(false);
+    setSelectedSlot(null);
+    navigation.goBack();
+  };
+
+  const callCalculationAPI = async () => {
+    try {
+      const type = getActiveTabType();
+      let value = 0;
+      
+      if (activeTab === 0) {
+        value = sliderValue;
+      } else if (input && parseFloat(input) > 0) {
+        value = parseFloat(input);
+      } else {
+        return;
+      }
+      
+      const result = await calculateCharging(value, type);
+      setApiData(result);
+    } catch (error) {
+      showAlert("Calculation failed");
+    }
+  };
+
+  const getActiveTabType = (): string => {
+    switch (activeTab) {
+      case 2: return 'price';
+      case 1: return 'units';
+      case 0: return 'time';
+      default: return 'time';
+    }
+  };
 
   /**
    * Reset input when tab changes to ensure clean state
    */
   const handleTabChange = (tabIndex: number) => {
     setActiveTab(tabIndex);
-    setInput(''); // Clear input when switching tabs
+    setInput('');
+    setApiData(null);
+    setIsEditing(false);
+    if (tabIndex === 0) {
+      const initialTimeToSet = Math.min(initialChargetime, maxAvailableTime);
+      setSliderValue(initialTimeToSet);
+    }
   };
 
   /**
@@ -49,66 +298,85 @@ const CheckIn = ({route}: any) => {
    */
   const getPlaceholder = (): string => {
     switch (activeTab) {
-      case 0: return 'Enter amount (₹)';
+      case 2: return 'Enter amount (₹)';
       case 1: return 'Enter units (kWh)';
-      case 2: return 'Enter percentage (%)';
+      case 0: return 'Enter time (minutes)';
       default: return 'Enter value';
     }
   };
 
   /**
-   * Calculate the value to display in input field based on active tab and chargetime
+   * Get input value based on active tab and API data
    */
-  const getInputDisplayValue = (): string => {
-    if (chargetime === 0) return '';
+  const getInputValue = (): string => {
+    if (isEditing) return input;
+    
+    if (apiData) {
+      switch (activeTab) {
+        case 2: return apiData.amount?.toString() || '';
+        case 1: return apiData.units?.toString() || '';
+        case 0: return Math.round((apiData.timeInHours || 0) * 60).toString();
+        default: return '';
+      }
+    }
+    
+    return '';
+  };
 
-    switch (activeTab) {
-      case 0: // By Price - chargetime * unitRate
-        // For 15 minutes: 15 * 10 = ₹150
-        const price = chargetime * unitRate;
-        return Math.round(price).toString();
-      
-      case 1: // By Units - (chargetime / 60) * powerRate
-        // For 15 minutes: (15/60) * 7 = 1.75 units
-        const units = (chargetime / 60) * powerRate;
-        return units.toFixed(2)+" units"
-      
-      case 2: // By Percentage - (units / batteryCapacity) * 100
-        // For 15 minutes: first calculate units = 1.75, then percentage = (1.75/50)*100 = 3.5%
-        const calculatedUnits = (chargetime / 60) * powerRate;
-        const percentage = (calculatedUnits / batteryCapacity) * 100;
-        return percentage.toFixed(1) +" %";
-      
-      default:
-        return '';
+  /**
+   * Handle time slider change with validation against port availability
+   */
+  const handleTimeSliderChange = (value: number) => {
+    const validatedValue = Math.min(value, maxAvailableTime);
+    setSliderValue(validatedValue);
+    setIsEditing(false);
+  };
+
+  /**
+   * Handle input change with validation - CALL API IMMEDIATELY
+   */
+  const handleInputChange = (text: string) => {
+    const numericValue = text.replace(/[^0-9.]/g, '');
+    setInput(numericValue);
+    setIsEditing(true);
+    
+    if (numericValue && parseFloat(numericValue) > 0) {
+      callCalculationAPI();
     }
   };
 
   /**
-   * Calculate final amount based on active tab (always uses full chargetime)
+   * Get final values for transaction with validation against port availability
    */
   const getFinalAmount = (): number => {
-    if (chargetime === 0) return 0;
+    const calculatedAmount = apiData?.amount || 0;
+    const enteredAmount = activeTab === 2 && input ? parseFloat(input) : 0;
     
-    // Always calculate based on full available charging time
-    return chargetime * unitRate;
+    if (activeTab === 2 && enteredAmount > 0) {
+      return Math.min(enteredAmount, calculatedAmount);
+    }
+    
+    return calculatedAmount;
   };
 
-  /**
-   * Calculate actual units consumed based on charging time
-   */
   const getActualUnits = (): number => {
-    if (chargetime === 0) return 0;
-    return (chargetime / 60) * powerRate ;
+    return apiData?.units || 0;
   };
 
-  /**
-   * Calculate actual percentage charged based on charging time
-   */
+  const getActualTime = (): number => {
+    const calculatedTime = Math.round((apiData?.timeInHours || 0) * 60);
+    
+    if (activeTab === 0) {
+      return Math.min(sliderValue, calculatedTime);
+    }
+    
+    return calculatedTime;
+  };
+
   const getActualPercentage = (): number => {
-    if (chargetime === 0) return 0;
-    const actualUnits = getActualUnits();
-    return (actualUnits / batteryCapacity) * 100;
+    const batteryCapacity = 50;
+    const units = getActualUnits();
+    return Math.min((units / batteryCapacity) * 100, 100);
   };
 
   const walletBalance = wallet?.data?.accountBalance || 0;
@@ -118,23 +386,54 @@ const CheckIn = ({route}: any) => {
     return walletBalance >= finalAmount;
   };
 
+  /**
+   * Show alert message with proper state management
+   */
+  const showAlert = (message: string) => {
+    setAlertMsg(""); // Clear first to ensure re-render
+    setTimeout(() => {
+      setAlertMsg(message);
+    }, 100);
+  };
+
   const validateInput = (): boolean => {
-    const finalAmount = getFinalAmount();
-    
-    // Check if we have charging time
-    if (chargetime === 0) {
-      setAlertMsg("No charging time available");
+    if (!apiData) {
+      showAlert("Please enter charging details first");
       return false;
     }
 
-    // Check minimum amount requirement
+    const finalAmount = getFinalAmount();
+    const actualTime = getActualTime();
+    
     if (finalAmount < 50) {
-      setAlertMsg("Minimum amount required is ₹50");
+      showAlert("Minimum amount required is ₹50");
       return false;
+    }
+
+    if (portAvailability) {
+      if (actualTime > maxAvailableTime) {
+        showAlert(`Requested time exceeds available port time. Maximum: ${formatTime(maxAvailableTime)}`);
+        return false;
+      }
+      
+      if (portAvailability.status !== 'Available') {
+        showAlert(`Port is currently ${portAvailability.status}. Please try another port.`);
+        return false;
+      }
+    }
+
+    if (activeTab === 0) {
+      const enteredTime = sliderValue;
+      const calculatedTime = Math.round((apiData.timeInHours || 0) * 60);
+      
+      if (enteredTime > calculatedTime) {
+        showAlert(`Entered time exceeds calculated charging time. Maximum: ${formatTime(calculatedTime)}`);
+        return false;
+      }
     }
 
     if (!hasSufficientBalance()) {
-      setAlertMsg(`Insufficient wallet balance. Required: ₹${finalAmount.toFixed(2)}, Available: ₹${walletBalance.toFixed(2)}`);
+      showAlert(`Insufficient wallet balance. Required: ₹${finalAmount.toFixed(2)}, Available: ₹${walletBalance.toFixed(2)}`);
       return false;
     }
 
@@ -142,7 +441,7 @@ const CheckIn = ({route}: any) => {
   };
 
   // Check if payment should be disabled
-  const isPaymentDisabled = getFinalAmount() < 50 || isLoading || chargetime === 0;
+  const isPaymentDisabled = getFinalAmount() < 50 || isLoading || !apiData;
 
   /**
    * Fetch wallet details on component mount
@@ -153,7 +452,7 @@ const CheckIn = ({route}: any) => {
         const walletData = await StationsService.getWalletDetails(userId);
         setWallet(walletData);
       } catch (error) {
-        setAlertMsg("Failed to load wallet details");
+        showAlert("Failed to load wallet details");
       }
     };
 
@@ -164,19 +463,18 @@ const CheckIn = ({route}: any) => {
    * Navigate to Add Money screen in wallet section
    */
   const handleAddMoney = (): void => {
-    navigation.navigate(strings.wallettab, {
+    navigation.navigate(strings.wallettab as never, {
       screen: 'WalletNav',
       params: {
         screen: strings.addmoney
       }
-    });
+    } as never);
   };
 
   /**
-   * Start charging transaction process
+   * Reserve Now function for booking charger
    */
-  const startChargingTransaction = async (): Promise<void> => {
-    // Prevent multiple simultaneous requests
+  const ReserveNow = async (): Promise<void> => {
     if (isLoading) return;
     if (!validateInput()) {
       return;
@@ -185,81 +483,174 @@ const CheckIn = ({route}: any) => {
     setIsLoading(true);
 
     try {
-      // Validate required parameters
       if (!station?.chargers?.[0]?.stationId || !connector?.slot) {
-        setAlertMsg("Station or connector information missing");
+        showAlert("Station or connector information missing");
         setIsLoading(false);
         return;
       }
 
-      // Calculate actual values for the transaction
       const actualAmount = getFinalAmount();
       const actualUnits = getActualUnits();
       const actualPercentage = getActualPercentage();
+      const actualTime = getActualTime();
 
-      // Update payload with actual calculated values
+      const startTime = payload.startDate;
+      const startDate = new Date(startTime);
+      const endDate = new Date(startDate.getTime() + actualTime * 60 * 1000);
+      const endTime = endDate.toISOString();
+
       const updatedPayload = {
-        ...payload,
-        durationMinutes: chargetime,
-        // actualAmount: actualAmount,
-        // unitsConsumed: actualUnits,
-        // percentageCharged: actualPercentage
+        stationId: payload.stationId,
+        portId: payload.portId,
+        connectorId: payload.connectorId,
+        requestType: "ReserveNow",
+        idTag: payload.idTag,
+        userId: payload.userId,
+        startDate: payload.startDate,
+        endDate: endTime,
       };
 
-      // Send start transaction request
       const response = await StationsService.occprequests(updatedPayload);
-
-      console.log('Updated Payload:', updatedPayload);
-      console.log('Response:', response.data);
-
-      // Handle response
+console.log(updatedPayload),console.log(response.data)
       if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
-        setAlertMsg("Charging session started successfully");
-        
-        // Navigate to charging screen after successful start
-        setTimeout(() => {
-          nav(navigation, strings.charging, { 
-            station, 
-            connector,
-            transactionId: response.data?.transactionId,
-            chargingDetails: {
-              actualTime: chargetime,
-              actualAmount: actualAmount,
-              units: actualUnits,
-              percentage: actualPercentage
-            }
-          });
-        }, 1000);
+        const bookingInfo = {
+           bookingId:response.data?.reservationId ,
+          day: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
+          date: new Date().toLocaleDateString(),
+          // timeSlot: `${startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - ${endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`,
+          duration: `${formatTime(actualTime)}`,
+          stationName: station?.name || connector.name,
+          address: station?.address,
+          connectorType: connector.connectorType,
+          price: connector.price,
+          powerLevel: connector.powerCapacity,
+          totalCost: actualAmount,
+        };
+
+        setBookingData(bookingInfo);
+        setShowSuccessPopup(true);
+        showAlert("Your reservation has been confirmed successfully");
       } else {
-        setAlertMsg(response.data?.message || "Failed to start charging session");
+        showAlert(response.data?.message || "Failed to make reservation. Please try again.");
       }
 
     } catch (error) {
-      setAlertMsg("Network error. Please check your connection and try again.");
+      console.log(error);
+      showAlert("Network error. Please check your connection and try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   /**
-   * Get display text for calculated values
+   * Start charging transaction process
    */
-  const getCalculationDetails = (): string => {
-    if (chargetime === 0) return '';
-    
-    const actualUnits = getActualUnits();
-    const actualPercentage = getActualPercentage();
-
-    switch (activeTab) {
-      case 0: // Price
-        return `Based on ${chargetime} minutes charging (${actualUnits.toFixed(1)} units, ${actualPercentage.toFixed(1)}%)`;
-      case 2: // Units
-        return `Based on ${chargetime} minutes charging (₹${getFinalAmount().toFixed(2)}, ${actualPercentage.toFixed(1)}%)`;
-      case 1: // Percentage
-        return `Based on ${chargetime} minutes charging (${actualUnits.toFixed(1)} units, ₹${getFinalAmount().toFixed(2)})`;
-      default:
-        return '';
+  const startChargingTransaction = async (): Promise<void> => {
+    if (isLoading) return;
+    if (!validateInput()) {
+      return;
     }
+   
+    setIsLoading(true);
+
+    try {
+      if (!station?.chargers?.[0]?.stationId || !connector?.slot) {
+        showAlert("Station or connector information missing");
+        setIsLoading(false);
+        return;
+      }
+
+      const actualAmount = getFinalAmount();
+      const actualUnits = getActualUnits();
+      const actualPercentage = getActualPercentage();
+      const actualTime = getActualTime();
+
+      const startTime = new Date();
+      const endTime = new Date(startTime.getTime() + actualTime * 60000);
+
+      const updatedPayload = {
+        stationId: Charger?.stationId,
+        portId: connector.portId,
+        connectorId: connector.slot,
+        requestType: "RemoteStart",
+        idTag: user.mobileNumber,
+        userId: userId,
+        startTime: startTime.toISOString(),
+        expiryDateTime: endTime.toISOString(),
+      };
+
+      const response = await StationsService.occprequests(updatedPayload);
+
+      if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
+        showAlert("Charging session started successfully");
+        
+        setTimeout(() => {
+          nav(navigation, strings.charging, { 
+            station, 
+            connector,
+            charger,
+            transactionId: response.data?.transactionId,
+            chargingDetails: {
+              actualTime: actualTime,
+              actualAmount: actualAmount,
+              units: actualUnits,
+              percentage: actualPercentage,
+              startTime: startTime.toISOString(),
+              endTime: endTime.toISOString()
+            }
+          });
+        }, 1000);
+      } else {
+        showAlert(response.data?.message || "Failed to start charging session");
+      }
+
+    } catch (error: any) {
+      showAlert(error || "Network error. Please check your connection and try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  /**
+   * Handle button press based on button type
+   */
+  const handleButtonPress = (): void => {
+    if (button === "pay & charge") {
+      startChargingTransaction();
+    } else if (button === "Book Charger") {
+      ReserveNow();
+    }
+  };
+
+  /**
+   * Render time slider for "By Time" tab with port availability limits
+   */
+  const renderTimeSlider = () => {
+    if (activeTab !== 0) return null;
+
+    return (
+      <View style={styles.sliderContainer}>
+        <Text style={styles.sliderLabel}>
+          Charging Time: {formatTime(sliderValue)} / {formatTime(maxAvailableTime)} max
+        </Text>
+        <Slider
+          style={styles.slider}
+          minimumValue={0}
+          maximumValue={maxAvailableTime}
+          value={sliderValue}
+          onValueChange={handleTimeSliderChange}
+          minimumTrackTincolor={pallette.primary}
+          maximumTrackTincolor={pallette.grey}
+          thumbTincolor={pallette.primary}
+          step={5}
+        />
+        {portAvailability && (
+          <Text style={styles.availabilityText}>
+            Port Availability: {portAvailability.status} • Max: {formatTime(maxAvailableTime)}
+          </Text>
+        )}
+      </View>
+    );
   };
 
   return (
@@ -275,73 +666,134 @@ const CheckIn = ({route}: any) => {
       />
 
       <RootScroll>
-        <View style={styles.tabs} >
+        <View style={styles.tabs}>
           {/* Tab Selection */}
-          <TopTabs tabs={tabs} onTabChange={handleTabChange} />
+          <CustomTabs 
+            tabs={tabs} 
+            onTabChange={handleTabChange}
+            activeTab={activeTab}
+          />
         </View>
 
         <View style={styles.container}>
-          {/* Input Field - Read Only with calculated value */}
-          <View style={styles.inputBox}>
-            <TextInput
-              style={styles.inputText}
-              value={getInputDisplayValue()}
-              placeholder={getPlaceholder()}
-              placeholderTextColor={pallette.grey}
-              keyboardType="numeric"
-              underlineColor="transparent"
-              readOnly={true}
-              activeUnderlineColor="transparent"
-              theme={{
-                colors: {
-                  primary: pallette.grey,
-                  text: pallette.black,
-                  placeholder: pallette.grey,
-                },
-              }}
-            />
-          </View>
+          {/* Time Slider for By Time tab */}
+          {renderTimeSlider()}
 
-          {/* Display calculated details */}
-          {chargetime > 0 ? (
+          {/* Input Field - Editable with API data */}
+          {activeTab !== 0 && (
+            <View style={styles.inputBox}>
+              <TextInput
+                style={styles.inputText}
+                value={getInputValue()}
+                placeholder={getPlaceholder()}
+                placeholderTextColor={pallette.grey}
+                keyboardType="numeric"
+                underlineColor="transparent"
+                onChangeText={handleInputChange}
+                activeUnderlineColor="transparent"
+                theme={{
+                  colors: {
+                    primary: pallette.grey,
+                    text: pallette.black,
+                    placeholder: pallette.grey,
+                  },
+                }}
+              />
+            </View>
+          )}
+
+         {/* Display calculated details */}
+          {apiData ? (
             <View style={styles.calculationSection}>
-              <Text style={styles.priceText}>₹{getFinalAmount().toFixed(2)}</Text>
-              <Text style={styles.calculationDetails}>
-                {getCalculationDetails()}
-              </Text>
+              <Text style={styles.sectionTitle}>Session Estimation</Text>
+              
+              <View style={styles.estimationRow}>
+                <View style={styles.estimationColumn}>
+                  <Text style={styles.estimationLabel}>Energy</Text>
+                  <Text style={styles.estimationValue}>{getActualUnits().toFixed(1)} kWh</Text>
+                </View>
+                
+                <View style={styles.estimationColumn}>
+                  <Text style={styles.estimationLabel}>Charger</Text>
+                  <Text style={styles.estimationValue}>{portCapacity} kW</Text>
+                </View>
+                
+                <View style={styles.estimationColumn}>
+                  <Text style={styles.estimationLabel}>Rate</Text>
+                  <Text style={styles.estimationValue}>₹{pricePerUnit}/kWh</Text>
+                </View>
+              </View>
+
+              <View style={styles.divider} />
+
+              <View style={styles.estimationRow}>
+                <View style={styles.estimationColumn}>
+                  <Text style={styles.estimationLabel}>Est. Duration</Text>
+                  <Text style={styles.estimationValue}>
+                    {formatTime(Math.min(getActualTime(), maxAvailableTime))}
+                  </Text>
+                  {/* {getActualTime() > maxAvailableTime && (
+                    <Text style={styles.warningText}>
+                      Max: {formatTime(maxAvailableTime)}
+                    </Text>
+                  )} */}
+                </View>
+
+                <View style={styles.estimationColumn}>
+                  <Text style={styles.estimationLabel}>Est. Ends</Text>
+                  <Text style={styles.estimationValue}>
+                    {apiData.timeInHours ? 
+                      new Date(new Date().getTime() + Math.min(getActualTime(), maxAvailableTime) * 60000)
+                        .toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+                      : '--:--'}
+                  </Text>
+                </View>
+                
+                <View style={styles.estimationColumn}>
+                  <Text style={styles.estimationLabel}>Est. Price</Text>
+                  <Text style={styles.estimationValue}>
+                    ₹{getFinalAmount().toFixed(2)}
+                  </Text>
+                </View>
+              </View>
+
+              {getActualTime() > maxAvailableTime && (
+                <Text style={styles.warningText}>
+                   Calculated time exceeds port availability. Limited to {formatTime(maxAvailableTime)}
+                </Text>
+              )}
+
+              {portAvailability && (
+                <Text style={styles.availabilityInfo}>
+                  Port Status: <Text style={{color: portAvailability.status === 'Available' ? 'green' : 'red'}}>
+                    {portAvailability.status}
+                  </Text>
+                  {maxAvailableTime > 0 && ` • Max Available: ${formatTime(maxAvailableTime)}`}
+                </Text>
+              )}
+
               {!hasSufficientBalance() && (
-                <Text style={styles.insufficientBalanceText}>
+                <Text style={styles.warningText}>
                   Insufficient balance in wallet
                 </Text>
               )}
             </View>
           ) : null}
 
-          {/* Available Charging Time Info */}
-          <View style={styles.timeInfoBox}>
-            <Text style={styles.timeInfoText}>
-              ⏱ charging time: {chargetime} minutes
-            </Text>
-          </View>
-
           {/* Instructions Section */}
           <View style={styles.instructionBox}>
             <Text style={styles.instructionHeader}>Instructions</Text>
             <Text style={styles.instructionLine}>
-              🔌 Please connect the charging gun properly before proceeding.
+              {button === "pay & charge" ? "🔌 Please connect the charging gun properly before proceeding." : " ₹ 20 will be deducted as a reservation fee."}
             </Text>
             <Text style={styles.instructionLine}>
-              💰 A minimum of ₹50 is required to start charging.
+              {button === "pay & charge" ? "💰 A minimum of ₹50 is required to start charging." : " • If you don't arrive within the slot, your reservation will be auto-cancelled"}
             </Text>
-            <Text style={styles.instructionLine}>
-              ⚡ Charger power rate: {powerRate} kW
-            </Text>
-            {/* <Text style={styles.instructionLine}>
-              🔋 Battery capacity: {batteryCapacity} kWh
-            </Text> */}
-            <Text style={styles.instructionLine}>
-              💵 Rate: ₹{unitRate} per unit
-            </Text>
+            {activeTab === 0 && (
+              <Text style={styles.instructionLine}>
+               •   Drag the slider to adjust charging time (Max: {formatTime(maxAvailableTime)} based on port availability)
+              </Text>
+            )}
           </View>
 
           {/* Payment Section */}
@@ -382,7 +834,7 @@ const CheckIn = ({route}: any) => {
                 </View>
               </View>
 
-              {/* Pay & Charge Button */}
+              {/* Dynamic Button based on button type */}
               <TouchableOpacity
                 style={[
                   styles.payButton,
@@ -394,15 +846,21 @@ const CheckIn = ({route}: any) => {
                   },
                 ]}
                 disabled={isLoading || isPaymentDisabled || !hasSufficientBalance()}
-                onPress={startChargingTransaction}>
+                onPress={handleButtonPress}>
                 <Text style={styles.payButtonText}>
-                  {isLoading ? 'Processing...' : 'Pay & Charge'}
+                  {isLoading ? 'Processing...' : button}
                 </Text>
               </TouchableOpacity>
             </View>
           </View>
         </View>
       </RootScroll>
+      
+      <BookingSuccessPopup
+        visible={showSuccessPopup}
+        onClose={handlePopupClose}
+        bookingData={bookingData}
+      />
       
       {/* Error/Success Message Display */}
       {alertMsg ? (
@@ -421,8 +879,8 @@ const styles = StyleSheet.create({
     backgroundColor: pallette.white, 
     paddingTop: h * 0.02
   },
-  tabs:{
-marginTop:0
+  tabs: {
+    marginTop: 0,
   },
   container: {
     padding: 15,
@@ -442,35 +900,83 @@ marginTop:0
     backgroundColor: 'transparent',
     fontWeight: 'bold',
   },
-  calculationSection: {
-    alignItems: 'center',
-    marginVertical: h * 0.02,
+  sliderContainer: {
+    marginVertical: h * 0.01,
+    paddingHorizontal: 10,
   },
-  priceText: {
+  slider: {
+    width: '100%',
+    height: 30,
+  },
+  sliderLabel: {
     textAlign: 'center',
-    fontSize: adjust(22),
-    color: pallette.primary,
+    fontSize: adjust(16),
+    color: pallette.black,
     fontFamily: medium,
-    marginBottom: 2,
+    marginBottom: 5,
   },
-  calculationDetails: {
+  availabilityText: {
     textAlign: 'center',
     fontSize: adjust(12),
     color: pallette.grey,
     fontFamily: medium,
-    marginBottom: 2,
+    marginTop: 5,
   },
-  timeInfoBox: {
+  calculationSection: {
     backgroundColor: pallette.lightgrey,
-    padding: 10,
-    borderRadius: 6,
-    // marginVertical: 2,
-    alignItems: 'center',
+    borderRadius: 12,
+    padding: 16,
+    marginVertical: h * 0.01,
+    borderWidth: 1,
+    borderColor: pallette.mediumgrey,
   },
-  timeInfoText: {
+  sectionTitle: {
+    fontSize: adjust(16),
+    fontWeight: '600',
+    color: pallette.black,
+    marginBottom: 10,
+    fontFamily: medium,
+  },
+  estimationRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  estimationColumn: {
+    flex: 1,
+  },
+  estimationLabel: {
+    fontSize: adjust(12),
+    color: pallette.grey,
+    marginBottom: 4,
+    fontFamily: medium,
+  },
+  estimationValue: {
     fontSize: adjust(14),
     color: pallette.black,
+    fontWeight: '600',
     fontFamily: medium,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#E9ECEF',
+    marginVertical: 4,
+    marginHorizontal: -8,
+  },
+  availabilityInfo: {
+    fontSize: adjust(12),
+    color: pallette.grey,
+    fontFamily: medium,
+    marginTop: 8,
+    textAlign: 'center',
+  },
+  warningText: {
+    fontSize: adjust(12),
+    color: pallette.red,
+    fontFamily: medium,
+    marginTop: 3,
+    textAlign: 'center',
+    fontStyle: 'italic',
   },
   instructionHeader: {
     fontSize: adjust(15),
@@ -480,18 +986,12 @@ marginTop:0
     color: pallette.black,
   },
   instructionBox: {
-    marginTop: 20,
     backgroundColor: '#FFF4E5',
     borderColor: '#FFD580',
     borderWidth: 1,
     padding: 12,
     borderRadius: 8,
-    marginVertical: 3,
-  },
-  insufficientBalanceText: {
-    fontSize: adjust(14),
-    color: pallette.red,
-    fontFamily: medium,
+    marginVertical: 8,
   },
   instructionLine: {
     marginTop: 9,
@@ -500,7 +1000,7 @@ marginTop:0
     marginBottom: 2,
   },
   paymentSection: {
-    marginTop: h * 0.03,
+    marginTop: h * 0.01,
   },
   row: {
     flexDirection: 'row',
@@ -543,6 +1043,7 @@ marginTop:0
   walletAmount: {
     fontSize: adjust(14),
     fontWeight: 'bold',
+    marginBottom: 40
   },
   addMoneyButton: {
     backgroundColor: pallette.primary,
@@ -550,6 +1051,7 @@ marginTop:0
     paddingVertical: 4,
     borderRadius: 6,
     marginLeft: 10,
+    marginBottom: 40
   },
   addMoneyText: {
     color: '#fff',
@@ -562,6 +1064,7 @@ marginTop:0
     borderRadius: 10,
     alignItems: 'center',
     justifyContent: 'center',
+    marginBottom: 40
   },
   payButtonText: {
     color: 'white',

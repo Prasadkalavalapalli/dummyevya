@@ -1,3 +1,4 @@
+
 import React, {useEffect, useState} from 'react';
 import {
   View,
@@ -125,8 +126,8 @@ const ConnectCharger: React.FC<ConnectChargerProps> = ({route, navigation}) => {
   const [currentStatus, setCurrentStatus] = useState<number>(CHARGING_STATUS.WAITING);
   const [isHelpVisible, setIsHelpVisible] = useState<boolean>(false);
   
-  const { station, connector,payload} = route.params || {};
-
+  const { station, connector,Charger} = route.params || {};
+const button='pay & charge'
   /**
    * Simulates charging process progression through status updates
    */
@@ -148,7 +149,7 @@ const ConnectCharger: React.FC<ConnectChargerProps> = ({route, navigation}) => {
       setTimeout(() => {
         nav(navigation, strings.checkin, { 
           station, 
-          connector,payload
+          connector,Charger,button
         });
       }, ANIMATION_TIMING.NAVIGATION_DELAY);
     }

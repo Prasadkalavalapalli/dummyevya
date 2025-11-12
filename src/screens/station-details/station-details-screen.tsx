@@ -17,6 +17,7 @@ import TopTabs from "../../components/top-tabs";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import { bold, regular, medium } from "../../utils/fonts";
 import Header from "../../components/header-with-skip";
+import StationsService from "../../axios/Apis";
 
 // =============================================================================
 // INTERFACE DEFINITIONS
@@ -26,6 +27,7 @@ import Header from "../../components/header-with-skip";
  * Props for Connector Card Component
  */
 interface ConnectorCardProps {
+  portId: string;
   slot: string;
   connectorType: string;
   price: string;
@@ -34,6 +36,7 @@ interface ConnectorCardProps {
   capacity: string;
   selected: any;
   onPress: () => void;
+  reservationInfo?: string; // Changed to reservationInfo for durationText
 }
 
 /**
@@ -83,13 +86,19 @@ const STATUS_CONFIG = {
   Reserved: {
     bgColor: pallette.lightred,
     textColor: pallette.red,
-    text: "Inactive",
+    text: "Reserved",
     headerBg: pallette.lightred
   },
   Unavailable: {
     bgColor: pallette.lightgrey,
     textColor: pallette.grey,
     text: "Inactive",
+    headerBg: pallette.lightgrey
+  },
+  Unknown: {
+    bgColor: pallette.lightgrey,
+    textColor: pallette.grey,
+    text: "Unknown",
     headerBg: pallette.lightgrey
   }
 };
@@ -102,6 +111,7 @@ const STATUS_CONFIG = {
  * Displays individual connector information with status and details
  */
 const ConnectorCard: React.FC<ConnectorCardProps> = ({
+  portId,
   slot,
   connectorType,
   price,
@@ -110,6 +120,7 @@ const ConnectorCard: React.FC<ConnectorCardProps> = ({
   capacity,
   selected,
   onPress,
+  reservationInfo,
 }) => {
   const getStatusInfo = (status: string) => {
     return STATUS_CONFIG[status as keyof typeof STATUS_CONFIG] || {
@@ -123,6 +134,9 @@ const ConnectorCard: React.FC<ConnectorCardProps> = ({
   const statusInfo = getStatusInfo(status);
   const isSelected = selected?.slot === slot;
   const isDisabled = status !== "Available" && status !== "Charging" && status !== "Reserved";
+
+  // Check if there's reservation info to display
+  const hasReservationInfo = reservationInfo && reservationInfo !== "No active reservation";
 
   return (
     <TouchableOpacity
@@ -146,8 +160,22 @@ const ConnectorCard: React.FC<ConnectorCardProps> = ({
           styles.slotText, 
           { color: isSelected ? pallette.white : pallette.black }
         ]}>
-          {`Port ${slot}`}{isSelected ? " • Selected" : ""}
+          {`Port ${slot}`}
         </Text>
+
+        {hasReservationInfo && (
+          <Text
+            style={[
+              styles.reservationText,
+              { color: isSelected ? pallette.white : pallette.primary },
+            ]}
+            numberOfLines={1}
+            ellipsizeMode="tail"
+          >
+            {reservationInfo}
+          </Text>
+        )}
+
         <Text style={[
           styles.statusText, 
           { color: isSelected ? pallette.white : statusInfo.textColor }
@@ -294,6 +322,51 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   const [selectedCharger, setSelectedCharger] = useState<any>(null);
   const [selectedConnector, setSelectedConnector] = useState<any>(null);
   const [activeTab, setActiveTab] = useState<number>(0);
+  const [connectorAvailability, setConnectorAvailability] = useState<{[key: string]: any}>({});
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+
+  /**
+   * Fetches availability for a specific port
+   */
+  const fetchPortAvailability = async (portId: string) => {
+  try {
+    setIsLoading(true);
+    const response = await StationsService.portavaliablity(portId);
+    console.log(`Port ${portId} availability:`, response.data);
+
+    // Handle response - check if we have valid data with portId
+    if (response.data && response.data.portId) {
+      const availabilityData = {
+        portId: response.data.portId,
+        status: response.data.status,
+        durationHours: response.data.durationHours || 0,
+        durationMinutes: response.data.durationMinutes || 0,
+        calculatedAmount: response.data.calculatedAmount,
+        unitsConsumed: response.data.unitsConsumed || 0.0,
+        billingUnits: response.data.billingUnits,
+        max_power_kW: response.data.max_power_kW || 0.0,
+        billingAmount: response.data.billingAmount || 0.0,
+        durationText: response.data.durationText
+      };
+
+      // Update availability state with the full durationText
+      setConnectorAvailability(prev => ({
+        ...prev,
+        [portId]: availabilityData
+      }));
+
+      return availabilityData;
+    } else {
+      console.log(`Failed to fetch availability for port ${portId}: Invalid response format`);
+      return null;
+    }
+  } catch (error) {
+    console.log(`Error fetching availability for port ${portId}:`, error);
+    return null;
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   /**
    * Transforms raw station data into structured format for UI rendering
@@ -302,7 +375,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     if (!stationData) return null;
     
     const sourceData = stationData.originalData || stationData;
-    
+    console.log(sourceData);
     return {
       id: sourceData.siteId || stationData.id,
       name: sourceData.siteName || stationData.name,
@@ -367,6 +440,15 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
       if (transformed && transformed.chargers.length > 0) {
         setSelectedCharger(transformed.chargers[0]);
         setSelectedConnector(null);
+        
+        // Fetch availability for all connectors when station data is loaded
+        transformed.chargers.forEach((charger: any) => {
+          charger.connectors.forEach((connector: any) => {
+            if (connector.portId) {
+              fetchPortAvailability(connector.portId.toString());
+            }
+          });
+        });
       }
     }
   }, [station]);
@@ -443,9 +525,15 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   }
 
   const tabs = ["Chargers", "Information"];
-  const isConnectorAvailableForConnect = selectedConnector?.status === "Available";
-  const isConnectorAvailableForBooking = selectedConnector &&
-    (selectedConnector.status === "Available" || selectedConnector.status === "Charging"|| selectedConnector.status === "Reserved");
+  
+  // Update connector availability logic based on actual status from API
+  const isConnectorAvailableForConnect = selectedConnector && 
+    connectorAvailability[selectedConnector.portId]?.status === "Available";
+  
+  const isConnectorAvailableForBooking = selectedConnector && 
+    (connectorAvailability[selectedConnector.portId]?.status === "Available" || 
+     connectorAvailability[selectedConnector.portId]?.status === "Reserved"|| 
+     connectorAvailability[selectedConnector.portId]?.status === "Charging");
 
   return (
     <View style={styles.container}>
@@ -509,6 +597,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
                   name={charger.name}
                   isActive={selectedCharger?.stationId === charger.stationId}
                   onPress={() => {
+                    console.log('Pressed charger:', charger);
                     setSelectedCharger(charger);
                     setSelectedConnector(null);
                   }}
@@ -523,18 +612,27 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
                 <FlatList
                   data={selectedCharger?.connectors || []}
                   keyExtractor={(item, index) => `${item.portId}-${index}`}
-                  renderItem={({ item }) => (
-                    <ConnectorCard
-                      slot={`${item.slot}`}
-                      connectorType={item.connectorType}
-                      price={item.price}
-                      status={item.status}
-                      currentType={item.currentType}
-                      capacity={item.capacity}
-                      selected={selectedConnector}
-                      onPress={() => handleSelectConnector(item)}
-                    />
-                  )}
+                  renderItem={({ item }) => {
+                    const availability = connectorAvailability[item.portId];
+                    // Use the status from availability API if available, otherwise fallback to item status
+                    const displayStatus = availability?.status || item.status;
+                    const reservationInfo = availability?.durationText;
+                    console.log(reservationInfo);
+                    return (
+                      <ConnectorCard
+                        portId={`${item.portId}`}
+                        slot={`${item.slot}`}
+                        connectorType={item.connectorType}
+                        price={item.price}
+                        status={displayStatus}
+                        currentType={item.currentType}
+                        capacity={item.capacity}
+                        selected={selectedConnector}
+                        onPress={() => handleSelectConnector(item)}
+                        reservationInfo={reservationInfo}
+                      />
+                    );
+                  }}
                   scrollEnabled={false}
                   showsVerticalScrollIndicator={false}
                 />
@@ -559,7 +657,8 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
           ]}
           onPress={() => isConnectorAvailableForBooking && navigation.navigate("Book Charger", { 
             station: transformedStation, 
-            connector: selectedConnector 
+            connector: selectedConnector, 
+            Charger: selectedCharger
           })}
           disabled={!isConnectorAvailableForBooking}
         >
@@ -567,11 +666,11 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
             styles.bookButtonText, 
             !isConnectorAvailableForBooking && styles.disabledButtonText
           ]}>
-            Continue
+            Book Now
           </Text>
         </TouchableOpacity>
 
-        {/* <TouchableOpacity
+        <TouchableOpacity
           style={[
             styles.actionButton, 
             styles.connectButton, 
@@ -579,7 +678,8 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
           ]}
           onPress={() => isConnectorAvailableForConnect && navigation.navigate("Connect Charger", { 
             station: transformedStation, 
-            connector: selectedConnector 
+            connector: selectedConnector,
+            Charger: selectedCharger
           })}
           disabled={!isConnectorAvailableForConnect}
         >
@@ -589,7 +689,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
           ]}>
             Connect
           </Text>
-        </TouchableOpacity> */}
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -643,7 +743,7 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
   stationName: {
-    fontSize: 22,
+    fontSize: 18,
     fontFamily: bold,
     color: pallette.black,
   },
@@ -658,7 +758,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   addressText: {
-    fontSize: 14,
+    fontSize: 11,
     fontFamily: regular,
     color: pallette.grey,
     marginLeft: 4,
@@ -676,7 +776,7 @@ const styles = StyleSheet.create({
   chargerTab: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 20,
+    borderRadius: 10,
     backgroundColor: pallette.lightgrey,
     marginRight: 8,
   },
@@ -698,10 +798,10 @@ const styles = StyleSheet.create({
     minHeight: 200,
   },
   sectionTitle: {
-    fontSize: 18,
+    fontSize: 14,
     fontFamily: bold,
     color: pallette.black,
-    marginBottom: 16,
+    marginBottom: 12,
   },
   infoSection: {
     padding: 16,
@@ -805,16 +905,27 @@ const styles = StyleSheet.create({
   headerContainer: {
     flexDirection: "row",
     justifyContent: "space-between",
+    alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
   slotText: {
     fontSize: 14,
     fontFamily: medium,
+    flex: 1,
+  },
+  reservationText: {
+    fontSize: 10,
+    fontFamily: regular,
+    flex: 2,
+    textAlign: 'center',
+    marginHorizontal: 4,
   },
   statusText: {
     fontSize: 14,
     fontFamily: medium,
+    flex: 1,
+    textAlign: 'right',
   },
   connectorIcon: {
     width: 23,

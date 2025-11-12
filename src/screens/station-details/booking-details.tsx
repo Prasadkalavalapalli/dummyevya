@@ -40,6 +40,7 @@ const BookingDetailsComponent: React.FC = () => {
   const navigation = useNavigation();
   const route = useRoute();
   const { reservationId } = route.params || {};
+  console.log(reservationId);
  const { mobileNumber ,user} = useSelector((state: any) => state.auth);
   const [bookingData, setBookingData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
@@ -97,17 +98,26 @@ const BookingDetailsComponent: React.FC = () => {
     return currentIST < bookingData.startTime;
   };
 
-  const fetchBookingDetails = async (): Promise<void> => {
-    try {
-      setIsLoading(true);
-      const response = await StationsService.getReservationById(reservationId);
-      setBookingData(response?.data || {});
-    } catch {
+const fetchBookingDetails = async (): Promise<void> => {
+  try {
+    setIsLoading(true);
+    const response = await StationsService.getReservationById(reservationId);
+   
+    // FIX: Handle array response - take the first item
+    if (Array.isArray(response?.data) && response.data.length > 0) {
+      setBookingData(response.data[0]);
+      
+    } else {
+     
       setBookingData({});
-    } finally {
-      setIsLoading(false);
     }
-  };
+  } catch (error) {
+   
+    setBookingData({});
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const handleReservationCancellation = async (): Promise<void> => {
     setAlertComponent(

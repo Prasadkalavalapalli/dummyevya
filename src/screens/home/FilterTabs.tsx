@@ -21,13 +21,13 @@ interface FilterTabsProps {
   searchQuery?: string;
 }
 
-// Define filter option types
+// Define filter option types - FIXED: Changed chargerFilter to charger
 interface FilterState {
   connectorType: string | null;
   power: string | null;
   radius: string | null;
   status: string | null;
-  chargerFilter: string | null;
+  charger: string | null; // FIXED: Changed from chargerFilter to charger
 }
 
 const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
@@ -39,13 +39,13 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
   const [showFilterBox, setShowFilterBox] = useState(false);
   const [expandedCategory, setExpandedCategory] = useState<string | null>(null);
 
-  // Filter state
+  // Filter state - FIXED: Changed chargerFilter to charger
   const [filters, setFilters] = useState<FilterState>({
     connectorType: null,
     power: null,
     radius: null,
     status: null,
-    chargerFilter: null,
+    charger: null, // FIXED: Changed from chargerFilter to charger
   });
 
   // Constants for filter options
@@ -90,25 +90,39 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
    * Updates individual filter state
    */
   const updateFilterState = (filterType: keyof FilterState, value: string | null) => {
+    console.log(`🔍 updateFilterState: ${filterType} = ${value}`);
     setFilters(prev => ({
       ...prev,
       [filterType]: prev[filterType] === value ? null : value
     }));
   };
 
-  /**
-   * Applies all active filters and fetches stations
-   */
+  // FIXED: Apply filters automatically when any filter changes
+  useEffect(() => {
+    if ((filters.connectorType || filters.power || filters.radius || filters.status || filters.charger) && !showFilterBox) {
+      console.log("🔄 Auto-applying filters due to filter change");
+      applyFilters();
+    }
+  }, [filters.connectorType, filters.power, filters.radius, filters.status, filters.charger, showFilterBox]);
+
   const applyFilters = () => {
-    // Build filter payload for API
+    // Build filter payload for API - FIXED: Use filters.charger instead of filters.chargerFilter
     const filterPayload = {
       chargerType: activeTab || null,
       connectorType: filters.connectorType || null,
       power: filters.power ? filters.power.replace("kWh", "") : null,
       radius: filters.radius ? RADIUS_MAP[filters.radius] : null,
       status: filters.status || null,
-      nameFilter: filters.chargerFilter ? CHARGER_MAP[filters.chargerFilter] : null,
+      nameFilter: filters.charger ? CHARGER_MAP[filters.charger] : null, // FIXED: Use charger instead of chargerFilter
     };
+
+    console.log("🔍 ===== DEBUG FILTER PAYLOAD =====");
+    console.log("🔍 filters.charger:", filters.charger);
+    console.log("🔍 CHARGER_MAP[filters.charger]:", filters.charger ? CHARGER_MAP[filters.charger] : "null");
+    console.log("🔍 nameFilter value in payload:", filterPayload.nameFilter);
+    console.log("🔍 Full filterPayload:", JSON.stringify(filterPayload, null, 2));
+    console.log("🔍 Current filters state:", JSON.stringify(filters, null, 2));
+    console.log("🔍 ===== END DEBUG =====");
 
     // Update Redux store with current filters
     dispatch(updateFilters(filterPayload));
@@ -122,6 +136,7 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
       }))
       .unwrap()
       .then((response) => {
+        console.log("✅ API Response received, stations count:", response?.length);
         if (!response || response.length === 0) {
           Alert.alert(
             "No Stations Found", 
@@ -129,7 +144,8 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
           );
         }
       })
-      .catch(() => {
+      .catch((error) => {
+        console.error("❌ API Error:", error);
         Alert.alert("Error", "Failed to fetch charging stations. Please try again.");
       });
     } else {
@@ -140,7 +156,7 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
   };
 
   /**
-   * Clears all active filters and resets state
+   * Clears all active filters and resets state - FIXED: Changed chargerFilter to charger
    */
   const clearFilters = () => {
     setActiveTab('');
@@ -149,7 +165,7 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
       power: null,
       radius: null,
       status: null,
-      chargerFilter: null,
+      charger: null, // FIXED: Changed from chargerFilter to charger
     });
     setExpandedCategory(null);
     setShowFilterBox(false);

@@ -1,7 +1,7 @@
 import axios from "axios";
 import { ConvertedEVStations } from "../Apev/ConvertedEVStations";
 
-const API_URL = "https://backend.chargeevya.com/services/station/getstations";
+const API_URL = "https://backend.chargeevya.com/services/station";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
 const BASE_URL = "https://backend.chargeevya.com/api/mobile";
 const OCPP_URL="https://ocpp16.chargeevya.com/ocpp";
@@ -87,6 +87,7 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
     if (filters.chargerType != null) params.powerType = filters.chargerType;
     if (filters.status != null) params.status = filters.status;
     if (filters.nameFilter != null) params.nameFilter = filters.nameFilter;
+    console.log(filters.nameFilter);
   }
 
   // Search
@@ -109,7 +110,7 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
   console.log("URL:", `${API_URL}?${queryString}`);
   console.log("Params Object:", params);
 
-  const response = await axios.get(API_URL, { params, signal });
+  const response = await axios.get(`${API_URL}/getstationsjson`, { params, signal });
 
   if (response.status === 204) return [];
 
@@ -594,7 +595,9 @@ getRequestedFranchises: async (userId) => {
 //  Send ReserveNow request
  occprequests :async (data) => {
   try {
+    console.log(data);
     const response = await axios.post(`${OCPP_URL}/request`, data);
+    console.log(data);
     return response;
   } catch (error) {
     return handleError(error, "Failed to  request the ocpp");
@@ -756,6 +759,47 @@ addVehicle: async (vehicleData) => {
       };
     }
   },
+
+   getMeterValues :async (transactionId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/metervalues?transactionId=${transactionId}`);
+    console.log(response.data)
+    return response;
+  } catch (error) {
+    return handleError(error, "Failed to fetch upcoming reservations");
+  }
+},
+// port avaliability
+  portavaliablity: async (portId) => {
+  try {
+    const response = await axios.get(`${API_URL}/${portId}/status-details`);
+   
+    return response;
+
+  } catch (error) {
+    return handleError(error, "Failed to fetch reservation details");
+  }
+},
+
+ // In your StationsService file
+calculateCharging: async (portCapacity, pricePerUnit, requestBody) => {
+  
+  try {
+    // Send portCapacity and pricePerUnit as query parameters
+    // Send requestBody as the POST data
+    const response = await axios.post(
+      `${BASE_URL}/calculate?portCapacity=${portCapacity}&pricePerUnit=${pricePerUnit}`,
+      requestBody
+    );
+    
+    // console.log("API Response:", response.data);
+    return response;
+
+  } catch (error) {
+    // console.error("API Error Details:", error.response?.data);
+    return handleError(error, "Failed to calculate charging details");
+  }
+},
 /* =====================  COMMON ERROR HANDLER ===================== */
 
 
