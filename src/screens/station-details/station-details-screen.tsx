@@ -375,7 +375,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     if (!stationData) return null;
     
     const sourceData = stationData.originalData || stationData;
-    console.log(sourceData);
+    
     return {
       id: sourceData.siteId || stationData.id,
       name: sourceData.siteName || stationData.name,
@@ -422,6 +422,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
             ? JSON.parse(route.params.station)
             : route.params.station;
           setStation(stationData);
+          console.log( transformStationData(stationData))
         } catch (error) {
           Alert.alert("Error", "Failed to load station data");
         }
@@ -676,11 +677,18 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
             styles.connectButton, 
             !isConnectorAvailableForConnect && styles.disabledButton
           ]}
-          onPress={() => isConnectorAvailableForConnect && navigation.navigate("Connect Charger", { 
-            station: transformedStation, 
-            connector: selectedConnector,
-            Charger: selectedCharger
-          })}
+          onPress={() => {
+            if (isConnectorAvailableForConnect) {
+              
+              navigation.navigate("Connect Charger", { 
+                station: transformedStation, 
+                connector: selectedConnector,
+                Charger: selectedCharger,
+                // payload: payload
+              });
+            }
+          }}
+       
           disabled={!isConnectorAvailableForConnect}
         >
           <Text style={[

@@ -107,8 +107,8 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
   const queryString = Object.keys(params)
     .map((key) => `${key}=${encodeURIComponent(params[key])}`)
     .join("&");
-  console.log("URL:", `${API_URL}?${queryString}`);
-  console.log("Params Object:", params);
+  // console.log("URL:", `${API_URL}?${queryString}`);
+  // console.log("Params Object:", params);
 
   const response = await axios.get(`${API_URL}/getstationsjson`, { params, signal });
 
@@ -604,6 +604,15 @@ getRequestedFranchises: async (userId) => {
   }
 },
 
+//  Get siteDetails ID
+ getstationDetailsById : async (stationId) => {
+  try {
+    const response = await axios.get(`${OCPP_URL}/stationDetails/${stationId}`);
+    return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch reservation details");
+  }
+},
 //  Get Reservation by ID
  getReservationById : async (reservationId) => {
   try {

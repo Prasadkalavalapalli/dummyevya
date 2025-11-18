@@ -16,6 +16,7 @@ import ErrorMessage from '../../extra/errormessages';
 import Slider from '@react-native-community/slider';
 import BookingSuccessPopup from '../../extra/BookingSuccessPopup';
 import { useSelector } from 'react-redux';
+import { current } from '@reduxjs/toolkit';
 
 // Custom Tabs Component
 const CustomTabs = ({ 
@@ -145,7 +146,23 @@ const CheckIn = ({route}: any) => {
     
     return `${hours}h ${mins}m`;
   };
-
+const convertISOToDisplaySameTime = (isoString: string): string => {
+  if (!isoString) return "--";
+  const date = new Date(isoString);
+  if (isNaN(date.getTime())) return "--";
+  const hours = date.getUTCHours();
+  const minutes = date.getUTCMinutes();
+  const period = hours >= 12 ? "PM" : "AM";
+  const displayHour = hours % 12 === 0 ? 12 : hours % 12;
+  return `${displayHour}:${minutes.toString().padStart(2, "0")} ${period}`;
+};
+const getCurrentISTISO = (): string => {
+    const now = new Date();
+    // IST is UTC+5:30
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istTime = new Date(now.getTime() + istOffset);
+    return istTime.toISOString();
+};
   /**
    * Fetches availability for a specific port
    */
@@ -495,6 +512,7 @@ const CheckIn = ({route}: any) => {
       const actualTime = getActualTime();
 
       const startTime = payload.startDate;
+    
       const startDate = new Date(startTime);
       const endDate = new Date(startDate.getTime() + actualTime * 60 * 1000);
       const endTime = endDate.toISOString();
@@ -510,6 +528,8 @@ const CheckIn = ({route}: any) => {
         endDate: endTime,
       };
 
+      
+
       const response = await StationsService.occprequests(updatedPayload);
 console.log(updatedPayload),console.log(response.data)
       if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
@@ -517,7 +537,7 @@ console.log(updatedPayload),console.log(response.data)
            bookingId:response.data?.reservationId ,
           day: new Date().toLocaleDateString('en-US', { weekday: 'long' }),
           date: new Date().toLocaleDateString(),
-          // timeSlot: `${startTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})} - ${endTime.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}`,
+          timeSlot: `${convertISOToDisplaySameTime(startTime)} - ${convertISOToDisplaySameTime(endTime)}`,
           duration: `${formatTime(actualTime)}`,
           stationName: station?.name || connector.name,
           address: station?.address,
@@ -652,7 +672,12 @@ console.log(updatedPayload),console.log(response.data)
       </View>
     );
   };
-
+     
+const startTime = payload?.startDate ?? getCurrentISTISO(new Date().toISOString());
+    
+      const actualTime = getActualTime();
+      const startDate = new Date(startTime);
+      const endDate = new Date(startDate.getTime() + actualTime * 60 * 1000);
   return (
     <SafeAreaView style={styles.safeArea}>
       {/* Header Component */}
@@ -730,7 +755,7 @@ console.log(updatedPayload),console.log(response.data)
                 <View style={styles.estimationColumn}>
                   <Text style={styles.estimationLabel}>Est. Duration</Text>
                   <Text style={styles.estimationValue}>
-                    {formatTime(Math.min(getActualTime(), maxAvailableTime))}
+                    {formatTime(Math.min(getActualTime(), maxAvailableTime)) }
                   </Text>
                   {/* {getActualTime() > maxAvailableTime && (
                     <Text style={styles.warningText}>
@@ -743,8 +768,9 @@ console.log(updatedPayload),console.log(response.data)
                   <Text style={styles.estimationLabel}>Est. Ends</Text>
                   <Text style={styles.estimationValue}>
                     {apiData.timeInHours ? 
-                      new Date(new Date().getTime() + Math.min(getActualTime(), maxAvailableTime) * 60000)
-                        .toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+                      // new Date(new Date().getTime() + Math.min(getActualTime(), maxAvailableTime) * 60000)
+                      //   .toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}) 
+                     convertISOToDisplaySameTime(endDate.toISOString())
                       : '--:--'}
                   </Text>
                 </View>

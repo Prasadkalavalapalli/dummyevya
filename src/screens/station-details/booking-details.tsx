@@ -41,7 +41,7 @@ const BookingDetailsComponent: React.FC = () => {
   const route = useRoute();
   const { reservationId } = route.params || {};
   console.log(reservationId);
- const { mobileNumber ,user} = useSelector((state: any) => state.auth);
+  const { mobileNumber, user } = useSelector((state: any) => state.auth);
   const [bookingData, setBookingData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isStartingCharge, setIsStartingCharge] = useState<boolean>(false);
@@ -71,53 +71,54 @@ const BookingDetailsComponent: React.FC = () => {
     return new Date(now.getTime() + timezoneOffset).toISOString();
   };
 
+  // FIXED: Proper time comparison using Date objects
   const isWithinReservationTime = (): boolean => {
     if (!bookingData?.startTime || !bookingData?.endTime) return false;
     
-    const currentIST = getCurrentISTISO();
+    const now =   new Date(getCurrentISTISO());// Use Date object directly
+    const startTime = new Date(bookingData.startTime);
+    const endTime = new Date(bookingData.endTime);
     
-    console.log('Time Check:', {
-      now: currentIST,
-      start: bookingData.startTime,
-      end: bookingData.endTime,
-      isWithin: currentIST >= bookingData.startTime && currentIST <= bookingData.endTime
+    console.log("Time Comparison:", {
+      now:  new Date(getCurrentISTISO()) ,
+      start: startTime.toISOString(),
+      end: endTime.toISOString(),
+      isWithin: now >= startTime && now <= endTime
     });
     
-    return currentIST >= bookingData.startTime && currentIST <= bookingData.endTime;
+    return now >= startTime && now <= endTime;
   };
 
   const isReservationEnded = (): boolean => {
     if (!bookingData?.endTime) return false;
-    const currentIST = getCurrentISTISO();
-    return currentIST > bookingData.endTime;
+    const now = new Date();
+    return now > new Date(bookingData.endTime);
   };
 
   const isReservationUpcoming = (): boolean => {
     if (!bookingData?.startTime) return false;
-    const currentIST = getCurrentISTISO();
-    return currentIST < bookingData.startTime;
+    const now = new Date();
+    return now < new Date(bookingData.startTime);
   };
 
-const fetchBookingDetails = async (): Promise<void> => {
-  try {
-    setIsLoading(true);
-    const response = await StationsService.getReservationById(reservationId);
-   
-    // FIX: Handle array response - take the first item
-    if (Array.isArray(response?.data) && response.data.length > 0) {
-      setBookingData(response.data[0]);
-      
-    } else {
+  const fetchBookingDetails = async (): Promise<void> => {
+    try {
+      setIsLoading(true);
+      const response = await StationsService.getReservationById(reservationId);
      
+      // FIX: Handle array response - take the first item
+      if (Array.isArray(response?.data) && response.data.length > 0) {
+        setBookingData(response.data[0]);
+      } else {
+        setBookingData({});
+      }
+    } catch (error) {
+      console.error("Error fetching booking details:", error);
       setBookingData({});
+    } finally {
+      setIsLoading(false);
     }
-  } catch (error) {
-   
-    setBookingData({});
-  } finally {
-    setIsLoading(false);
-  }
-};
+  };
 
   const handleReservationCancellation = async (): Promise<void> => {
     setAlertComponent(
@@ -162,14 +163,14 @@ const fetchBookingDetails = async (): Promise<void> => {
         stationId: bookingData?.stationId,
         portId: bookingData?.portId,
         connectorId: bookingData?.connectorId,
-        reservationId: bookingData?.reservationId,
-        startTime: bookingData.startTime,
-        endTime: bookingData.endTime,
+        reservationId: bookingData?.reservationId, 
+        startTime:  new Date(bookingData.startTime),
+        endTime:new Date(bookingData.endTime),
         requestType: "RemoteStart",
         idTag: user.mobileNumber,
         userId: bookingData?.userId,
       };
-
+  
       const response = await StationsService.occprequests(startChargingPayload);
       console.log('Start Charging Payload:', startChargingPayload);
       console.log('Start Charging Response:', response.data);
@@ -182,13 +183,21 @@ const fetchBookingDetails = async (): Promise<void> => {
         }));
         
         // Navigate to Connect Charger screen with proper parameters
-        navigation.navigate("Connect Charger", { 
-          stationId: bookingData?.stationId,
+        navigation.navigate("Charging", { 
+           stationId: bookingData?.stationId,
           connectorId: bookingData?.connectorId,
           reservationId: bookingData?.reservationId,
           startTime: bookingData.startTime,
-          endTime: bookingData.endTime
-        });
+          endTime: bookingData.endTime,
+            transactionId: response.data?.transactionId,
+          });
+        // navigation.navigate("Connect Charger", { 
+        //   stationId: bookingData?.stationId,
+        //   connectorId: bookingData?.connectorId,
+        //   reservationId: bookingData?.reservationId,
+        //   startTime: bookingData.startTime,
+        //   endTime: bookingData.endTime
+        // });
       } else {
         setAlertMessage(response.data?.message || "Failed to start charging. Please try again.");
       }
@@ -199,6 +208,7 @@ const fetchBookingDetails = async (): Promise<void> => {
       setIsStartingCharge(false);
     }
   };
+   
 
   const handleNavigationToSite = (): void => {
     const latitude = bookingData?.latitude || 17.43133;
@@ -253,7 +263,19 @@ const fetchBookingDetails = async (): Promise<void> => {
     bookingData?.startTime,
     bookingData?.endTime
   );
-  const showStartChargeButton = isReservationActive && isWithinReservationTime();
+
+  // FIXED: Simplified button visibility logic
+  const withinReservationTime = isWithinReservationTime();
+  const reservationUpcoming = isReservationUpcoming();
+  const reservationEnded = isReservationEnded();
+  
+  // Show start charge button only when reservation is active AND within the time window
+  const showStartChargeButton = isReservationActive && withinReservationTime;
+  console.log("showStartChargeButton",showStartChargeButton);
+  // Show navigate button when reservation is active but NOT within charging time (upcoming)
+  const showNavigateButton = isReservationActive && reservationUpcoming;
+  console.log("showNavigateButton",showNavigateButton);
+
 
   return (
     <View style={styles.container}>
@@ -277,16 +299,16 @@ const fetchBookingDetails = async (): Promise<void> => {
             <Text
               style={[
                 styles.statusText,
-                isWithinReservationTime() && styles.activeStatus,
-                isReservationUpcoming() && styles.upcomingStatus,
-                isReservationEnded() && styles.endedStatus,
+                withinReservationTime && styles.activeStatus,
+                reservationUpcoming && styles.upcomingStatus,
+                reservationEnded && styles.endedStatus,
               ]}
             >
-              {isWithinReservationTime()
+              {withinReservationTime
                 ? "Active Now"
-                : isReservationUpcoming()
+                : reservationUpcoming
                 ? "Upcoming"
-                : isReservationEnded()
+                : reservationEnded
                 ? "Ended"
                 : "----"}
             </Text>
@@ -346,20 +368,16 @@ const fetchBookingDetails = async (): Promise<void> => {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          style={[styles.navigateButton, !isReservationActive && styles.disabledButton]}
-          onPress={() => isReservationActive && handleNavigationToSite()}
-          disabled={!isReservationActive}
-        >
-          <Text
-            style={[
-              styles.navigateButtonText,
-              !isReservationActive && styles.disabledText,
-            ]}
+        {showNavigateButton && (
+          <TouchableOpacity
+            style={styles.navigateButton}
+            onPress={handleNavigationToSite}
           >
-            Navigate
-          </Text>
-        </TouchableOpacity>
+            <Text style={styles.navigateButtonText}>
+              Navigate
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {showStartChargeButton && (

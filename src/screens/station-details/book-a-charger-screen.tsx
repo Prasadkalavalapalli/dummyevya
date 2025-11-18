@@ -26,8 +26,8 @@ interface BookChargerScreenProps {
 }
 
 const TIME_CONFIG = {
-  START_HOUR: 6,
-  END_HOUR: 22,
+  START_HOUR: 0,
+  END_HOUR: 23,
   INTERVAL_MINUTES: 15,
   AUTO_SCROLL_DELAY: 100
 };
@@ -239,7 +239,7 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
       const endTimeISO = convertToISOFormat(
         convertMinutesToTimeString(convertTimeToMinutes(selectedSlot) + TIME_CONFIG.INTERVAL_MINUTES)
       );
-console.log(startTimeISO);
+
       const reserveNowPayload = {
         stationId: stationId,
         portId: portId,
@@ -323,7 +323,9 @@ console.log(startTimeISO);
             <Text style={styles.timeValue}>{endTime}</Text>
           </View>
         </View>
-
+            <View style={{flexDirection:'row',justifyContent:'center',gap:20,}}><View style={{flexDirection:'row',alignItems:'center',gap:6}}><View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.primary}}></View><Text style={{fontSize:12,fontFamily:regular}}>Selected</Text></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.red}}></View><Text style={{fontSize:12,fontFamily:regular}}>Booked</Text></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.grey}}></View><Text style={{fontSize:12,fontFamily:regular}}>Unavailable</Text></View></View>
+        
+        
         <ScrollView 
           ref={scrollRef} 
           style={styles.timeGridContainer}
@@ -501,7 +503,7 @@ color: pallette.white,
   timeHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 20,
+    marginBottom: 8,
     backgroundColor: pallette.lightgrey,
     padding: 16,
     borderRadius: 12,

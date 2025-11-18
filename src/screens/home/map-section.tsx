@@ -129,7 +129,6 @@ const MapSection = ({ moveToMaps }: { moveToMaps: Function }) => {
     },
     [dispatch, isMapDragging]
   );
-
   /**
    * Centers map on user's current location
    * Resets station selection and zooms to detailed view
@@ -475,15 +474,15 @@ const styles = StyleSheet.create({
   },
   hoveredChargerIcon: { 
     opacity: 1, 
-    transform: [{ scale: 1.2 }] 
+    transform: [{ scale: 1.1 }] 
   },
   availabilityBadge: { 
-    borderRadius: 8, 
+    borderRadius: 18, 
     paddingVertical: 2, 
     paddingHorizontal: 6,
     position: 'absolute', 
     bottom: -5, 
-    minWidth: 30,
+    minWidth: 50,
   },
   availabilityText: { 
     fontSize: 10, 

@@ -86,7 +86,7 @@ const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
 
             {/* Action Buttons */}
             <View style={styles.actionsRow}>
-              <TouchableOpacity onPress={handleClose} style={styles.cancelBtn}>
+              {/* <TouchableOpacity onPress={handleClose} style={styles.cancelBtn}>
                 
                 <Icon name="cancel" size={20} color={pallette.primary} />
                 <Text style={styles.linkText}>Cancel</Text>
@@ -94,7 +94,7 @@ const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
               <TouchableOpacity style={styles.navigateBtn}>
                 <Icon name="navigation" size={20} color="#fff" />
                 <Text style={styles.navigateText}>Navigate</Text>
-              </TouchableOpacity>
+              </TouchableOpacity> */}
             </View>
           </ScrollView>
         </View>

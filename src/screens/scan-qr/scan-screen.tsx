@@ -1,36 +1,327 @@
-import {Alert, StyleSheet, Text, View} from 'react-native';
-import React, {useRef, useState} from 'react';
-import RootScroll from '../../components/scroll-view';
-import {mainstyles} from '../../helpers/app-styles';
-import {adjust} from '../../helpers/common-functions';
-import {pallette} from '../../utils/pallette';
-import {semibold} from '../../utils/fonts';
-import {Camera, CameraType, CameraApi} from 'react-native-camera-kit';
-import {h, w} from '../../constants/dimensions';
+import React, { useRef, useState, useEffect } from 'react';
+import {
+  View,
+  Text,
+  StyleSheet,
+  SafeAreaView,
+  StatusBar,
+  ActivityIndicator,
+  Platform,
+  PermissionsAndroid,
+} from 'react-native';
+import { Camera, CameraApi } from 'react-native-camera-kit';
+import axios from 'axios';
+import { useNavigation, useIsFocused } from '@react-navigation/native';
+import { h, w } from '../../constants/dimensions';
+import { pallette, regular, bold, medium } from '../../utils/pallette';
+import strings from '../../utils/strings';
+import Header from '../../components/header-with-skip';
+import AlertMessage from '../../extra/alertmessage';
+import ErrorMessage from '../../extra/errormessages';
 
 const Scan = () => {
+  const navigation = useNavigation();
+  const isFocused = useIsFocused();
   const cameraRef = useRef<CameraApi>(null);
-  const [doScanBarcode, setDoScanBarcode] = useState(true);
+  
+  const [hasPermission, setHasPermission] = useState<boolean>(false);
+  const [scannedData, setScannedData] = useState<string>('');
+  const [isScanning, setIsScanning] = useState<boolean>(true);
+  const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  const [cameraActive, setCameraActive] = useState<boolean>(true);
+
+  const [alertMessage, setAlertMessage] = useState<string>('');
+  const [showConfirm, setShowConfirm] = useState<boolean>(false);
+  const [errorMessage, setErrorMessage] = useState<string>('');
+
+  useEffect(() => {
+    if (isFocused) {
+      setIsScanning(true);
+      setIsProcessing(false);
+      setScannedData('');
+      setErrorMessage('');
+      setCameraActive(true);
+    } else {
+      setCameraActive(false);
+      setIsScanning(false);
+    }
+  }, [isFocused]);
+
+  useEffect(() => {
+    requestCameraPermission();
+  }, []);
+
+  const requestCameraPermission = async () => {
+    if (Platform.OS === 'android') {
+      try {
+        const granted = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.CAMERA,
+          {
+            title: 'Camera Permission',
+            message: 'This app needs camera access to scan QR codes',
+            buttonNeutral: 'Ask Me Later',
+            buttonNegative: 'Cancel',
+            buttonPositive: 'OK',
+          }
+        );
+        const hasCameraPermission = granted === PermissionsAndroid.RESULTS.GRANTED;
+        setHasPermission(hasCameraPermission);
+      } catch (err) {
+        setHasPermission(false);
+      }
+    } else {
+      setHasPermission(true);
+    }
+  };
+
+  const handleQRScan = async (event: any) => {
+    if (!isScanning || !hasPermission || isProcessing || !cameraActive) return;
+
+    const qrData = event?.nativeEvent?.codeStringValue;
+
+    if (!qrData) {
+      return;
+    }
+
+    setIsScanning(false);
+    setIsProcessing(true);
+    setScannedData(qrData);
+
+    try {
+      await processQRCode(qrData);
+    } catch (error: any) {
+      setErrorMessage(error.message || 'Failed to process QR code');
+    } finally {
+      setTimeout(() => {
+        if (isFocused && cameraActive) {
+          setIsScanning(true);
+          setIsProcessing(false);
+        }
+      }, 2000);
+    }
+  };
+
+  const transformStationData = (stationData: any) => {
+    if (!stationData) return null;
+    
+    const transformedData = {
+      siteId: stationData.site?.id || stationData.id,
+      siteName: stationData.site?.siteName || "Charging Station",
+      totalPorts: stationData.number_of_ports || 0,
+      availablePorts: 0,
+      totalStations: 1,
+      ownerOrgId: stationData.site?.ownerOrg || 0,
+      ownerId: stationData.site?.ownerId || 0,
+      locations: [
+        {
+          address: "--",
+          latitude: "--", 
+          longitude: "--"
+        }
+      ],
+      stations: [
+        {
+          "stationId": stationData.id,
+          "stationName": stationData.stationName,
+          "status": stationData.stationStatus || "---",
+          "serial number": stationData.serialNo || "",
+          "current Type": stationData.current_type || "---",
+          "last heartbeat": stationData.lastHeartBeat || 0,
+          "ports": (stationData.port || []).map((port: any) => ({
+            "portId": port.id,
+            "connectorId": port.connectorId,
+            "connectorName": port.connectorName,
+            "connectorType": port.connector_type,
+            "powerType": port.power_type,
+            "power capacity": port.max_power_kW,
+            "billingAmount": port.billingAmount,
+            "billing units": port.billingUnits,
+            "statusNotifications": port.statusNotifcation || []
+          }))
+        }
+      ]
+    };
+    
+    return transformedData;
+  };
+
+  const processQRCode = async (qrData: string) => {
+    let siteId, stationId, portId;
+
+    if (qrData.includes('siteId') && qrData.includes('stationId') && qrData.includes('portId')) {
+      try {
+        let paramsString = qrData;
+        if (qrData.includes('?')) {
+          paramsString = qrData.split('?')[1];
+        }
+        
+        const params = new URLSearchParams(paramsString);
+        siteId = params.get('siteId');
+        stationId = params.get('stationId');
+        portId = params.get('portId');
+      } catch (error) {
+        const siteMatch = qrData.match(/siteId=([^&]+)/);
+        const stationMatch = qrData.match(/stationId=([^&]+)/);
+        const portMatch = qrData.match(/portId=([^&]+)/);
+        
+        siteId = siteMatch ? siteMatch[1] : null;
+        stationId = stationMatch ? stationMatch[1] : null;
+        portId = portMatch ? portMatch[1] : null;
+      }
+    }
+
+    if (!siteId || !stationId || !portId) {
+      throw new Error(
+        `Invalid QR code format.\n\nExpected: siteId=123&stationId=456&portId=789\n\nReceived: ${qrData}`
+      );
+    }
+
+    await callStationAPI(stationId, siteId, portId);
+  };
+
+  const callStationAPI = async (stationId: string, siteId: string, portId: string) => {
+    try {
+      const response = await axios.get(
+        `https://backend.chargeevya.com/services/station/stationDetails/${stationId}`
+      );
+
+      if (response.status === 200) {
+        const transformedData = transformStationData(response.data);
+        
+        navigation.navigate(strings.hometab as never, {
+          screen: strings.stationdetails,
+          params: { 
+            station: transformedData,
+          },
+        } as never);
+        
+      } else {
+        throw new Error('Invalid API response format');
+      }
+
+    } catch (error: any) {
+      throw new Error(
+        error.response?.data?.message || 
+        `Failed to fetch station details for ID: ${stationId}`
+      );
+    }
+  };
+
+  if (!hasPermission) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <View style={styles.permissionContainer}>
+          <Text style={styles.permissionText}>
+            Camera permission is required to scan QR codes
+          </Text>
+          <Text style={styles.permissionSubText}>
+            Please grant camera permission in your device settings
+          </Text>
+        </View>
+
+        <ErrorMessage message={errorMessage} />
+      </SafeAreaView>
+    );
+  }
+
   return (
-    <RootScroll>
-      <Camera
-        style={styles.camera}
-        ref={cameraRef}
-        scanBarcode={true}
-        onReadCode={event => Alert.alert('QR code found')}
-        showFrame={true}
-        laserColor={pallette.primary}
-        frameColor={pallette.black}
+    <SafeAreaView style={styles.container}>
+      <View style={styles.statusContainer}>
+        <Text style={styles.statusText}>
+          {isProcessing ? 'Processing...' : isScanning ? 'Ready to scan' : 'Scan complete'}
+        </Text>
+        {scannedData ? (
+          <Text style={styles.scannedDataText} numberOfLines={1}>
+            Scanned: {scannedData}
+          </Text>
+        ) : null}
+        
+        {isProcessing && (
+          <ActivityIndicator size="small" color={pallette.white} style={styles.loadingIndicator} />
+        )}
+      </View>
+
+      {cameraActive && (
+        <Camera
+          ref={cameraRef}
+          style={styles.camera}
+          scanBarcode={true}
+          onReadCode={handleQRScan}
+          showFrame={true}
+          laserColor={pallette.primary}
+          frameColor={pallette.white}
+          cameraType={'back'}
+          flashMode={'on'}
+          readQRCode={true}
+          scanInterval={1000}
+          focusMode={'on'}
+        />
+      )}
+
+      <AlertMessage
+        message={alertMessage}
+        showConfirm={showConfirm}
+        onClose={confirmed => {
+          setAlertMessage('');
+          setShowConfirm(false);
+        }}
       />
-    </RootScroll>
+
+      <ErrorMessage message={errorMessage} />
+    </SafeAreaView>
   );
 };
 
 export default Scan;
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: 'black',
+  },
+  permissionContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+    backgroundColor: 'white',
+  },
+  permissionText: {
+    fontSize: 18,
+    textAlign: 'center',
+    marginBottom: 10,
+    fontWeight: 'bold',
+  },
+  permissionSubText: {
+    fontSize: 14,
+    textAlign: 'center',
+    color: 'gray',
+  },
   camera: {
-    height: h,
-    width: w,
+    flex: 1,
+  },
+  statusContainer: {
+    position: 'absolute',
+    top: Platform.OS === 'ios' ? 60 : 40,
+    left: 0,
+    right: 0,
+    padding: 10,
+    zIndex: 1000,
+    alignItems: 'center',
+  },
+  statusText: {
+    color: 'white',
+    fontSize: 14,
+    textAlign: 'center',
+    fontWeight: 'bold',
+  },
+  scannedDataText: {
+    color: 'yellow',
+    fontSize: 12,
+    textAlign: 'center',
+    marginTop: 5,
+  },
+  loadingIndicator: {
+    marginTop: 8,
   },
 });

@@ -90,7 +90,7 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
    * Updates individual filter state
    */
   const updateFilterState = (filterType: keyof FilterState, value: string | null) => {
-    console.log(`🔍 updateFilterState: ${filterType} = ${value}`);
+    // console.log(`🔍 updateFilterState: ${filterType} = ${value}`);
     setFilters(prev => ({
       ...prev,
       [filterType]: prev[filterType] === value ? null : value
@@ -100,7 +100,7 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
   // FIXED: Apply filters automatically when any filter changes
   useEffect(() => {
     if ((filters.connectorType || filters.power || filters.radius || filters.status || filters.charger) && !showFilterBox) {
-      console.log("🔄 Auto-applying filters due to filter change");
+      // console.log("🔄 Auto-applying filters due to filter change");
       applyFilters();
     }
   }, [filters.connectorType, filters.power, filters.radius, filters.status, filters.charger, showFilterBox]);
@@ -116,13 +116,13 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
       nameFilter: filters.charger ? CHARGER_MAP[filters.charger] : null, // FIXED: Use charger instead of chargerFilter
     };
 
-    console.log("🔍 ===== DEBUG FILTER PAYLOAD =====");
-    console.log("🔍 filters.charger:", filters.charger);
-    console.log("🔍 CHARGER_MAP[filters.charger]:", filters.charger ? CHARGER_MAP[filters.charger] : "null");
-    console.log("🔍 nameFilter value in payload:", filterPayload.nameFilter);
-    console.log("🔍 Full filterPayload:", JSON.stringify(filterPayload, null, 2));
-    console.log("🔍 Current filters state:", JSON.stringify(filters, null, 2));
-    console.log("🔍 ===== END DEBUG =====");
+    // console.log("🔍 ===== DEBUG FILTER PAYLOAD =====");
+    // console.log("🔍 filters.charger:", filters.charger);
+    // console.log("🔍 CHARGER_MAP[filters.charger]:", filters.charger ? CHARGER_MAP[filters.charger] : "null");
+    // console.log("🔍 nameFilter value in payload:", filterPayload.nameFilter);
+    // console.log("🔍 Full filterPayload:", JSON.stringify(filterPayload, null, 2));
+    // console.log("🔍 Current filters state:", JSON.stringify(filters, null, 2));
+    // console.log("🔍 ===== END DEBUG =====");
 
     // Update Redux store with current filters
     dispatch(updateFilters(filterPayload));
@@ -136,7 +136,7 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
       }))
       .unwrap()
       .then((response) => {
-        console.log("✅ API Response received, stations count:", response?.length);
+        // console.log("✅ API Response received, stations count:", response?.length);
         if (!response || response.length === 0) {
           Alert.alert(
             "No Stations Found", 
@@ -145,11 +145,11 @@ const FilterTabs = ({ onFiltersApplied, searchQuery }: FilterTabsProps) => {
         }
       })
       .catch((error) => {
-        console.error("❌ API Error:", error);
+        // console.error("❌ API Error:", error);
         Alert.alert("Error", "Failed to fetch charging stations. Please try again.");
       });
     } else {
-      Alert.alert("Location Required", "Please enable location services to filter stations.");
+      // Alert.alert("Location Required", "Please enable location services to filter stations.");
     }
 
     setShowFilterBox(false);
