@@ -45,10 +45,7 @@ const FranchiseRequestForm = ({navigation, route}: any) => {
   const [longitude, setLongitude] = useState('');
   const [gettingLocation, setGettingLocation] = useState(false);
 
-  console.log('User data from Redux:', user);
-  console.log('Redux User ID:', reduxUserId);
-  console.log('Context User ID:', userId);
-  console.log('Address:', address);
+  
 
   // ✅ Determine which userId to use (priority: context > redux)
   const finalUserId = userId || reduxUserId;
@@ -56,11 +53,11 @@ const FranchiseRequestForm = ({navigation, route}: any) => {
   // ✅ Pre-fill form when user data is available
   useEffect(() => {
     if (user || finalUserId) {
-      console.log('User data found, prefilling form...');
+      
       prefillFormWithUserData();
       setLoading(false);
     } else {
-      console.log('No user data found');
+      
       setTimeout(() => {
         setLoading(false);
       }, 2000);
@@ -68,7 +65,7 @@ const FranchiseRequestForm = ({navigation, route}: any) => {
   }, [user, finalUserId]);
 
   const prefillFormWithUserData = () => {
-    console.log('Prefilling form with user data:', user);
+   
     
     // Pre-fill station name with user's username
     if (user?.username) {
@@ -113,7 +110,7 @@ const FranchiseRequestForm = ({navigation, route}: any) => {
         );
         return granted === PermissionsAndroid.RESULTS.GRANTED;
       } catch (err) {
-        console.warn(err);
+        
         return false;
       }
     }
@@ -135,7 +132,7 @@ const FranchiseRequestForm = ({navigation, route}: any) => {
             Alert.alert('Success', 'Location captured successfully!');
           },
           (error) => {
-            console.log('Error getting location:', error);
+          
             setGettingLocation(false);
             Alert.alert('Error', 'Failed to get current location. Please enter coordinates manually.');
           },
@@ -230,13 +227,13 @@ const FranchiseRequestForm = ({navigation, route}: any) => {
         }
       };
       
-      console.log('Submitting franchise data to API:', franchiseData);
+  
       
       // Call the API
       const result = await StationsService.requestFranchise(franchiseData);
       
       if (result.success) {
-        console.log('Franchise submitted successfully:', result.data);
+       
         
         // Create the new franchise object to pass to the list screen
         const newFranchise = {
@@ -263,7 +260,7 @@ const FranchiseRequestForm = ({navigation, route}: any) => {
       }
       
     } catch (error) {
-      console.log('Error submitting franchise:', error);
+     
       Alert.alert('Error', error.message || 'Failed to submit franchise request. Please try again.');
     } finally {
       setSubmitting(false);

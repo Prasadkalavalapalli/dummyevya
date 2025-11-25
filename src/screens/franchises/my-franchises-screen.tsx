@@ -22,7 +22,6 @@ const MyFranchises = ({navigation, route}: any) => {
   const { contextState } = useAppContext();
   const { userId } = contextState;
 
-  console.log('Current User ID from Context:', userId);
 
   // Load franchises from API on component mount
   useEffect(() => {
@@ -36,7 +35,7 @@ const MyFranchises = ({navigation, route}: any) => {
   // ✅ Load franchises from API only
   const loadFranchisesFromAPI = async () => {
     if (!userId) {
-      console.log('No user ID available from context');
+    
       setError('User ID not available');
       return;
     }
@@ -45,19 +44,15 @@ const MyFranchises = ({navigation, route}: any) => {
     setError('');
     
     try {
-      console.log('📡 Fetching franchises for user ID:', userId);
       
       // Call the API to get requested franchises
       const response = await StationsService.getRequestedFranchises(userId);
       
-      console.log('🔍 API Response:', response);
-
+     
       if (response.success && response.data) {
-        console.log('✅ Franchises fetched successfully. Count:', response.data.length);
-        console.log('📊 Franchise data:', response.data);
-        
+       
         if (response.data.length === 0) {
-          console.log('ℹ️ No franchises found for this user');
+          
           setFranchises([]);
           return;
         }
@@ -90,16 +85,16 @@ const MyFranchises = ({navigation, route}: any) => {
           }
         }));
         
-        console.log('🔄 Transformed franchises:', transformedFranchises);
+       
         setFranchises(transformedFranchises);
         
       } else {
         const errorMsg = response.message || 'Failed to fetch franchises';
-        console.log('❌ API returned error:', errorMsg);
+        
         setError(errorMsg);
       }
     } catch (error) {
-      console.error('💥 Error loading franchises from API:', error);
+     
       const errorMsg = error.message || 'Network error occurred';
       setError(errorMsg);
     } finally {

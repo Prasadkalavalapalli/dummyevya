@@ -1,4 +1,3 @@
-// src/components/ChargingStatus/ChargingStatus.tsx
 import React, { useState, useEffect, useCallback, memo } from "react";
 import { 
   View, 
@@ -140,7 +139,6 @@ const STATUS_CONFIG = {
   }
 };
 
-// Memoized helper functions
 const formatDate = (): string => {
   return new Date().toLocaleDateString("en-US", {
     year: "numeric",
@@ -224,7 +222,6 @@ const CircularProgress = memo<CircularProgressProps>(({
 
   React.useEffect(() => {
     if (status === 'Charging') {
-      // Pulsing animation for active charging
       Animated.loop(
         Animated.sequence([
           Animated.timing(pulseAnim, {
@@ -245,7 +242,6 @@ const CircularProgress = memo<CircularProgressProps>(({
   }, [status, pulseAnim]);
 
   React.useEffect(() => {
-    // Scale animation when percentage changes
     Animated.sequence([
       Animated.timing(scaleAnim, {
         toValue: 1.05,
@@ -271,7 +267,6 @@ const CircularProgress = memo<CircularProgressProps>(({
       }
     ]}>
       <Svg width={size} height={size}>
-        {/* Background Circle */}
         <Circle 
           cx={size / 2} 
           cy={size / 2} 
@@ -280,7 +275,6 @@ const CircularProgress = memo<CircularProgressProps>(({
           strokeWidth={strokeWidth} 
           fill="none" 
         />
-        {/* Progress Circle */}
         <Circle
           cx={size / 2}
           cy={size / 2}
@@ -294,7 +288,6 @@ const CircularProgress = memo<CircularProgressProps>(({
         />
       </Svg>
       
-      {/* Charge Icon - Only show for active charging */}
       {(status === 'Charging' || status === 'Finishing') && (
         <Image 
           source={require("../../assets/images/icons/charge.png")} 
@@ -382,47 +375,26 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   onChargingStopped,
   isLoading = false,
 }) => {
-  // State
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedFeedback, setSelectedFeedback] = useState<string | null>(null);
   const [alertMessage, setAlertMessage] = useState("");
   const [isStopping, setIsStopping] = useState(false);
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
   
-  // Hooks
-  const { mobileNumber, user } = useSelector((state: any) => state.auth);
   const { userId } = useAppContext().contextState;
   const { startCharging, stopCharging, chargingSession } = useCharging();
   const navigation = useNavigation();
 
-  // Refs
   const stopAttemptRef = React.useRef(false);
   const autoStopHandledRef = React.useRef(false);
   const isInitializingRef = React.useRef(false);
 
-  // Constants
   const progressSize = h * 0.25;
   const progressStrokeWidth = w * 0.03;
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.Default;
 
-  // Debug logging (only in development)
-  useEffect(() => {
-    if (__DEV__) {
-      console.log('🔍 ChargingStatus Debug:');
-      console.log('📍 Station:', station?.name);
-      console.log('🔌 Connector:', connector?.slot);
-      console.log('⚡ Charger:', charger?.name);
-      console.log('📋 Session exists:', !!chargingSession);
-      console.log('📊 Current Status:', status);
-      console.log('🔋 Percentage:', percentage);
-      console.log('⚡ Power:', power);
-    }
-  }, [station, connector, charger, chargingSession, status, percentage, power]);
-
-  // Initialize charging session - FIXED VERSION
   useEffect(() => {
     const initializeSession = async () => {
-      // CRITICAL FIX: Only initialize if status is Charging and we don't have a session
       if (isInitializingRef.current || chargingSession || status !== 'Charging') {
         return;
       }
@@ -431,8 +403,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         isInitializingRef.current = true;
         
         try {
-          console.log('🚀 Initializing charging session...');
-          
           const chargingData = {
             stationName: charger?.name || station?.siteName || "Charging Station",
             address: station?.address || "Station Address",
@@ -444,7 +414,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
           
           await startCharging(chargingData);
           
-          // Notify parent component
           onChargingStarted({
             stationName: chargingData.stationName,
             address: chargingData.address,
@@ -453,9 +422,7 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
             isCharging: true,
           });
 
-          console.log('✅ Charging session initialized successfully');
         } catch (error) {
-          console.error('❌ Failed to initialize charging session:', error);
           setAlertMessage("Failed to start charging session");
         } finally {
           isInitializingRef.current = false;
@@ -466,26 +433,20 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     initializeSession();
   }, [station, connector, charger, chargingSession, status, onChargingStarted, startCharging]);
 
-  // Handle automatic session completion when status indicates charging has stopped
   useEffect(() => {
     const handleAutoStop = async () => {
-      // CRITICAL FIX: Only auto-stop if we have an active session and status indicates stop
       if (chargingSession && (status === 'Completed' || status === 'Available' || status === 'Finishing' || status === 'Stopped') && !autoStopHandledRef.current) {
         autoStopHandledRef.current = true;
         
-        console.log('🔄 Auto-stopping charging session due to status:', status);
-        
         try {
-          // Clear session data first
           await stopCharging();
           
-          // Prepare session data for modal ONLY if we have valid charging data
-          if (units > 0 || parseFloat(cost) > 0) {
+          if (units >= 0 || parseFloat(cost) >=0) {
             const currentStation = chargingSession?.station || station;
             const currentCharger = chargingSession?.charger || charger;
             
             const finalSessionData: SessionData = {
-              bookingId: chargingSession?.bookingId || generateBookingId(),
+              bookingId: chargingSession?.transactionId || generateBookingId(),
               date: formatDate(),
               time: formatTime(),
               stationName: currentCharger?.name || chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
@@ -499,25 +460,18 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
             
             setSessionData(finalSessionData);
             setAlertMessage(`Charging ${status.toLowerCase()} successfully`);
-            
-            // Show session summary modal only if we have actual charging data
             setIsModalVisible(true);
           } else {
-            // No actual charging happened, just clear and navigate
-            console.log('ℹ️ No charging data, clearing session silently');
             setAlertMessage("Charging session ended");
           }
           
-          // Clear any existing session data and notify
           onChargingStopped();
           onStopCharging?.();
           
         } catch (error) {
-          console.error('❌ Error during auto-stop:', error);
-          setAlertMessage(`Error during auto-stop: ${error}`);
+          setAlertMessage("Error during auto-stop");
         } finally {
           setIsStopping(false);
-          // Reset the ref after a delay to prevent immediate re-triggering
           setTimeout(() => {
             autoStopHandledRef.current = false;
           }, 3000);
@@ -527,24 +481,19 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
 
     handleAutoStop();
 
-    // Reset autoStopHandled when status changes back to charging
     if (status === 'Charging') {
       autoStopHandledRef.current = false;
     }
   }, [status, stopCharging, onChargingStopped, onStopCharging, chargingSession, station, charger, cost, totalCost, units]);
 
-  // Stop charging handler - FIXED VERSION
   const handleStopCharging = useCallback(async (): Promise<void> => {
-    // Prevent multiple simultaneous stop requests
+    setAlertMessage('');
     if (isStopping || stopAttemptRef.current) return;
     
     stopAttemptRef.current = true;
     setIsStopping(true);
 
     try {
-      console.log('🛑 Manual stop charging triggered');
-      
-      // Validate parameters
       const validationError = validateChargingParameters(userId, connector, charger);
       if (validationError) {
         setAlertMessage(validationError);
@@ -557,30 +506,25 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
       const payload = {
         stationId: currentCharger?.stationId,
         portId: connector?.portId,
-        connectorId: connector?.slot || connector?.connectorId,
+        connectorId:  connector?.slot,
         requestType: "RemoteStop",
       };
         
-      console.log('📤 Sending stop request:', payload);
       const response = await StationsService.occprequests(payload);
-      
-      if ( response.data?.statusCode === 200 && response.data?.status === "Accepted") {
-        console.log('✅ Stop request accepted');
+      console.log(connector);
+      if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
         setAlertMessage("Stop request sent. Charging will stop shortly.");
         
-        // CRITICAL FIX: Clear session immediately without waiting
         await stopCharging();
         
-        // Reset all local state
         setSessionData(null);
         setSelectedFeedback(null);
         
-        // Prepare final session data for modal
         const currentStation = chargingSession?.station || station;
         const finalCharger = chargingSession?.charger || charger;
         
         const finalSessionData: SessionData = {
-          bookingId: chargingSession?.bookingId || generateBookingId(),
+          bookingId: chargingSession?.transactionId || generateBookingId(),
           date: formatDate(),
           time: formatTime(),
           stationName: finalCharger?.name || chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
@@ -593,22 +537,16 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         };
         
         setSessionData(finalSessionData);
-        
-        // Notify parent components
         onChargingStopped();
         onStopCharging?.();
-        
-        // Show session summary modal
         setIsModalVisible(true);
         
       } else {
         const errorMsg = response?.data?.message || "Stop request failed";
-        console.error('❌ Stop request failed:', errorMsg);
         setAlertMessage(errorMsg);
       }
 
     } catch (error: any) {
-      console.error('❌ Stop charging error:', error);
       setAlertMessage(error.message || "Network error. Please try again.");
     } finally {
       setIsStopping(false);
@@ -616,27 +554,15 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     }
   }, [userId, connector, charger, chargingSession, isStopping, stopCharging, onChargingStopped, onStopCharging, station, cost, totalCost, units]);
 
-  // Enhanced Modal Close Handler
   const handleModalClose = useCallback(async () => {
-    console.log('🔒 Closing modal and cleaning up session');
-    
     try {
-      // Ensure charging context is cleared
       await stopCharging();
-      
-      // Clear all session-related state
       setIsModalVisible(false);
       setSelectedFeedback(null);
       setSessionData(null);
       setAlertMessage("");
-      
-      // Navigate away
       navigation.navigate(strings.home as never);
-      
-      console.log('✅ Session completely cleared');
     } catch (error) {
-      console.error('❌ Error during modal close:', error);
-      // Still navigate away even if there's an error
       navigation.navigate(strings.home as never);
     }
   }, [navigation, stopCharging]);
@@ -645,23 +571,20 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     setSelectedFeedback(feedback);
   }, []);
 
-  // Component cleanup
   useEffect(() => {
     return () => {
-      // Cleanup when component unmounts
       stopAttemptRef.current = false;
       autoStopHandledRef.current = false;
       isInitializingRef.current = false;
     };
   }, []);
 
-  // Derived data
   const currentStation = chargingSession?.station || station;
   const currentConnector = chargingSession?.connector || connector;
   const currentCharger = chargingSession?.charger || charger;
 
   const currentSessionData: SessionData = {
-    bookingId: chargingSession?.bookingId || generateBookingId(),
+    bookingId: chargingSession?.transactionId || generateBookingId(),
     date: formatDate(),
     time: formatTime(),
     stationName: currentCharger?.name || chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
@@ -676,7 +599,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   return (
     <View style={styles.container} testID="charging-status-screen">
       
-      {/* Error/Success Message */}
       {alertMessage ? (
         <ErrorMessage 
           message={alertMessage} 
@@ -685,7 +607,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         />
       ) : null}
 
-      {/* Circular Progress */}
       <CircularProgress 
         size={progressSize}
         strokeWidth={progressStrokeWidth}
@@ -694,14 +615,12 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         status={status}
       />
 
-      {/* Station Information */}
       <StationInfo 
         station={currentStation}
         connector={currentConnector}
         charger={currentCharger}
       />
 
-      {/* Charging Details Grid */}
       <View style={styles.detailsContainer}>
         <DetailBox 
           label="Charging Time" 
@@ -732,7 +651,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         />
       </View>
 
-      {/* Vehicle Information */}
       <View style={styles.vehicleContainer}>
         <Image 
           source={require("../../assets/images/curveev.png")} 
@@ -749,9 +667,7 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         </View>
       </View>
 
-      {/* Action Buttons */}
       <View style={styles.actionsContainer}>
-        {/* Stop Charging Button */}
         {statusConfig.showStopButton && (
           <TouchableOpacity 
             style={[
@@ -773,7 +689,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         )}
       </View>
 
-      {/* Session Summary Modal */}
       <SessionModel
         isVisible={isModalVisible}
         onClose={handleModalClose}

@@ -93,7 +93,7 @@ const EVChargingStations = forwardRef((props, ref) => {
     if (station?.coordinates?.latitude && station?.coordinates?.longitude) {
       const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${station.coordinates.latitude},${station.coordinates.longitude}`;
       Linking.openURL(mapsUrl).catch(() => {
-        console.warn("Failed to open Google Maps");
+     
       });
     }
   };

@@ -157,6 +157,7 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
         }
 
         const response = await StationsService.getPortReservations(portId);
+        console.log(response);
         const reservations = response?.data || [];
         console.log(reservations)
         const bookedSlotsList = reservations.flatMap((reservation: any) => {

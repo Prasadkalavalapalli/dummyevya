@@ -19,13 +19,6 @@ import { bold, regular, medium } from "../../utils/fonts";
 import Header from "../../components/header-with-skip";
 import StationsService from "../../axios/Apis";
 
-// =============================================================================
-// INTERFACE DEFINITIONS
-// =============================================================================
-
-/**
- * Props for Connector Card Component
- */
 interface ConnectorCardProps {
   portId: string;
   slot: string;
@@ -36,40 +29,24 @@ interface ConnectorCardProps {
   capacity: string;
   selected: any;
   onPress: () => void;
-  reservationInfo?: string; // Changed to reservationInfo for durationText
+  reservationInfo?: string;
 }
 
-/**
- * Props for Charger Tab Component
- */
 interface ChargerTabProps {
   name: string;
   isActive: boolean;
   onPress: () => void;
 }
 
-/**
- * Props for Contact Section Component
- */
 interface ContactSectionProps {
   station: any;
 }
 
-/**
- * Props for Main EV Charging Screen Component
- */
 interface EVChargingScreenProps {
   navigation: any;
   route: any;
 }
 
-// =============================================================================
-// STATUS CONFIGURATION
-// =============================================================================
-
-/**
- * Configuration for different connector statuses
- */
 const STATUS_CONFIG = {
   Available: {
     bgColor: pallette.secondary,
@@ -103,13 +80,6 @@ const STATUS_CONFIG = {
   }
 };
 
-// =============================================================================
-// COMPONENT: CONNECTOR CARD
-// =============================================================================
-
-/**
- * Displays individual connector information with status and details
- */
 const ConnectorCard: React.FC<ConnectorCardProps> = ({
   portId,
   slot,
@@ -134,8 +104,6 @@ const ConnectorCard: React.FC<ConnectorCardProps> = ({
   const statusInfo = getStatusInfo(status);
   const isSelected = selected?.slot === slot;
   const isDisabled = status !== "Available" && status !== "Charging" && status !== "Reserved";
-
-  // Check if there's reservation info to display
   const hasReservationInfo = reservationInfo && reservationInfo !== "No active reservation";
 
   return (
@@ -213,13 +181,6 @@ const ConnectorCard: React.FC<ConnectorCardProps> = ({
   );
 };
 
-// =============================================================================
-// COMPONENT: CHARGER TAB
-// =============================================================================
-
-/**
- * Individual charger selection tab component
- */
 const ChargerTab: React.FC<ChargerTabProps> = ({ name, isActive, onPress }) => (
   <TouchableOpacity 
     style={[
@@ -238,13 +199,6 @@ const ChargerTab: React.FC<ChargerTabProps> = ({ name, isActive, onPress }) => (
   </TouchableOpacity>
 );
 
-// =============================================================================
-// COMPONENT: AMENITIES SECTION
-// =============================================================================
-
-/**
- * Displays available amenities at the charging station
- */
 const AmenitiesSection: React.FC = () => {
   const amenities = [
     { name: "Restrooms", icon: "wc" },
@@ -270,13 +224,6 @@ const AmenitiesSection: React.FC = () => {
   );
 };
 
-// =============================================================================
-// COMPONENT: CONTACT SECTION
-// =============================================================================
-
-/**
- * Displays station contact information and location details
- */
 const ContactSection: React.FC<ContactSectionProps> = ({ station }) => {
   const contactData = station.originalData || station;
   
@@ -310,13 +257,6 @@ const ContactSection: React.FC<ContactSectionProps> = ({ station }) => {
   );
 };
 
-// =============================================================================
-// MAIN COMPONENT: EV CHARGING SCREEN
-// =============================================================================
-
-/**
- * Main screen for EV charging station details, connector selection and booking
- */
 const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }) => {
   const [station, setStation] = useState<any>(null);
   const [selectedCharger, setSelectedCharger] = useState<any>(null);
@@ -325,52 +265,40 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   const [connectorAvailability, setConnectorAvailability] = useState<{[key: string]: any}>({});
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  /**
-   * Fetches availability for a specific port
-   */
   const fetchPortAvailability = async (portId: string) => {
-  try {
-    setIsLoading(true);
-    const response = await StationsService.portavaliablity(portId);
-    console.log(`Port ${portId} availability:`, response.data);
+    try {
+      setIsLoading(true);
+      const response = await StationsService.portavaliablity(portId);
 
-    // Handle response - check if we have valid data with portId
-    if (response.data && response.data.portId) {
-      const availabilityData = {
-        portId: response.data.portId,
-        status: response.data.status,
-        durationHours: response.data.durationHours || 0,
-        durationMinutes: response.data.durationMinutes || 0,
-        calculatedAmount: response.data.calculatedAmount,
-        unitsConsumed: response.data.unitsConsumed || 0.0,
-        billingUnits: response.data.billingUnits,
-        max_power_kW: response.data.max_power_kW || 0.0,
-        billingAmount: response.data.billingAmount || 0.0,
-        durationText: response.data.durationText
-      };
+      if (response.data && response.data.portId) {
+        const availabilityData = {
+          portId: response.data.portId,
+          status: response.data.status,
+          durationHours: response.data.durationHours || 0,
+          durationMinutes: response.data.durationMinutes || 0,
+          calculatedAmount: response.data.calculatedAmount,
+          unitsConsumed: response.data.unitsConsumed || 0.0,
+          billingUnits: response.data.billingUnits,
+          max_power_kW: response.data.max_power_kW || 0.0,
+          billingAmount: response.data.billingAmount || 0.0,
+          durationText: response.data.durationText
+        };
 
-      // Update availability state with the full durationText
-      setConnectorAvailability(prev => ({
-        ...prev,
-        [portId]: availabilityData
-      }));
+        setConnectorAvailability(prev => ({
+          ...prev,
+          [portId]: availabilityData
+        }));
 
-      return availabilityData;
-    } else {
-      console.log(`Failed to fetch availability for port ${portId}: Invalid response format`);
+        return availabilityData;
+      }
       return null;
+    } catch (error) {
+      return null;
+    } finally {
+      setIsLoading(false);
     }
-  } catch (error) {
-    console.log(`Error fetching availability for port ${portId}:`, error);
-    return null;
-  } finally {
-    setIsLoading(false);
-  }
-};
+  };
 
-  /**
-   * Transforms raw station data into structured format for UI rendering
-   */
   const transformStationData = (stationData: any) => {
     if (!stationData) return null;
     
@@ -411,38 +339,25 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     };
   };
 
-  /**
-   * Processes station data from navigation parameters on component mount
-   */
   useEffect(() => {
-    const processStationData = async () => {
-      if (route.params?.station) {
-        try {
-          const stationData = typeof route.params.station === "string"
-            ? JSON.parse(route.params.station)
-            : route.params.station;
-          setStation(stationData);
-          console.log( transformStationData(stationData))
-        } catch (error) {
-          Alert.alert("Error", "Failed to load station data");
-        }
+    if (route.params?.station && !station) {
+      try {
+        const stationData = typeof route.params.station === "string"
+          ? JSON.parse(route.params.station)
+          : route.params.station;
+        setStation(stationData);
+      } catch (error) {
+        Alert.alert("Error", "Failed to load station data");
       }
-    };
+    }
+  }, [route.params, station]);
 
-    processStationData();
-  }, [route.params]);
-
-  /**
-   * Initializes selected charger when station data is loaded
-   */
   useEffect(() => {
-    if (station) {
+    if (station && !selectedCharger) {
       const transformed = transformStationData(station);
       if (transformed && transformed.chargers.length > 0) {
         setSelectedCharger(transformed.chargers[0]);
-        setSelectedConnector(null);
         
-        // Fetch availability for all connectors when station data is loaded
         transformed.chargers.forEach((charger: any) => {
           charger.connectors.forEach((connector: any) => {
             if (connector.portId) {
@@ -452,29 +367,8 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
         });
       }
     }
-  }, [station]);
+  }, [station, selectedCharger]);
 
-  /**
-   * Resets selections when screen comes into focus
-   */
-  useEffect(() => {
-    const unsubscribe = navigation.addListener('focus', () => {
-      if (station) {
-        const transformed = transformStationData(station);
-        if (transformed && transformed.chargers.length > 0 && !selectedCharger) {
-          setSelectedCharger(transformed.chargers[0]);
-        }
-      }
-      setSelectedConnector(null);
-      setActiveTab(0);
-    });
-    
-    return unsubscribe;
-  }, [navigation, station, selectedCharger]);
-
-  /**
-   * Handles connector selection with additional slot information
-   */
   const handleSelectConnector = (connector: any) => {
     setSelectedConnector({ 
       ...connector, 
@@ -482,9 +376,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     });
   };
 
-  /**
-   * Opens Google Maps for directions to the charging station
-   */
   const openGoogleMaps = () => {
     const transformed = transformStationData(station);
     if (transformed?.coordinates?.latitude && transformed?.coordinates?.longitude) {
@@ -495,9 +386,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     }
   };
 
-  /**
-   * Shares station details via device sharing options
-   */
   const handleShareStation = (stationData: any) => {
     const shareOptions = {
       message: `EV charging station: ${stationData.name}\nAddress: ${stationData.address}\nAvailable ports: ${stationData.available}/${stationData.totalPorts}`,
@@ -506,7 +394,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     Share.share(shareOptions);
   };
 
-  // Early return for loading state
   if (!station) {
     return (
       <View style={styles.loadingContainer}>
@@ -515,7 +402,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     );
   }
 
-  // Transform data for rendering
   const transformedStation = transformStationData(station);
   if (!transformedStation) {
     return (
@@ -527,13 +413,12 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
 
   const tabs = ["Chargers", "Information"];
   
-  // Update connector availability logic based on actual status from API
   const isConnectorAvailableForConnect = selectedConnector && 
     connectorAvailability[selectedConnector.portId]?.status === "Available";
   
   const isConnectorAvailableForBooking = selectedConnector && 
     (connectorAvailability[selectedConnector.portId]?.status === "Available" || 
-     connectorAvailability[selectedConnector.portId]?.status === "Reserved"|| 
+     connectorAvailability[selectedConnector.portId]?.status === "Reserved" || 
      connectorAvailability[selectedConnector.portId]?.status === "Charging");
 
   return (
@@ -551,12 +436,10 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Station Image */}
         <View style={styles.stationImageContainer}>
           <Image source={transformedStation.image} style={styles.stationImage} />
         </View>
 
-        {/* Station Info */}
         <View style={styles.stationInfo}>
           <View style={styles.stationHeader}>
             <Text style={styles.stationName}>
@@ -580,12 +463,10 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
           </View>
         </View>
 
-        {/* Tabs */}
         <TopTabs tabs={tabs} onTabChange={setActiveTab} />
 
         {activeTab === 0 ? (
           <View style={styles.chargersContainer}>
-            {/* Charger Tabs */}
             <ScrollView 
               horizontal 
               showsHorizontalScrollIndicator={false} 
@@ -598,7 +479,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
                   name={charger.name}
                   isActive={selectedCharger?.stationId === charger.stationId}
                   onPress={() => {
-                    console.log('Pressed charger:', charger);
                     setSelectedCharger(charger);
                     setSelectedConnector(null);
                   }}
@@ -606,7 +486,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
               ))}
             </ScrollView>
 
-            {/* Connectors List */}
             <View style={styles.connectorsSection}>
               <Text style={styles.sectionTitle}>Select a Connector</Text>
               <View style={styles.connectorsListContainer}>
@@ -615,10 +494,9 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
                   keyExtractor={(item, index) => `${item.portId}-${index}`}
                   renderItem={({ item }) => {
                     const availability = connectorAvailability[item.portId];
-                    // Use the status from availability API if available, otherwise fallback to item status
                     const displayStatus = availability?.status || item.status;
                     const reservationInfo = availability?.durationText;
-                    console.log(reservationInfo);
+                    
                     return (
                       <ConnectorCard
                         portId={`${item.portId}`}
@@ -648,7 +526,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
         )}
       </ScrollView>
 
-      {/* Action Bar */}
       <View style={styles.actionBar}>
         <TouchableOpacity
           style={[
@@ -679,16 +556,13 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
           ]}
           onPress={() => {
             if (isConnectorAvailableForConnect) {
-              
               navigation.navigate("Connect Charger", { 
                 station: transformedStation, 
                 connector: selectedConnector,
                 Charger: selectedCharger,
-                // payload: payload
               });
             }
           }}
-       
           disabled={!isConnectorAvailableForConnect}
         >
           <Text style={[
@@ -702,10 +576,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     </View>
   );
 };
-
-// =============================================================================
-// STYLES
-// =============================================================================
 
 const styles = StyleSheet.create({
   container: {

@@ -18,6 +18,7 @@ import strings from '../../utils/strings';
 import Header from '../../components/header-with-skip';
 import AlertMessage from '../../extra/alertmessage';
 import ErrorMessage from '../../extra/errormessages';
+import StationsService from '../../axios/Apis';
 
 const Scan = () => {
   const navigation = useNavigation();
@@ -181,12 +182,10 @@ const Scan = () => {
 
   const callStationAPI = async (stationId: string, siteId: string, portId: string) => {
     try {
-      const response = await axios.get(
-        `https://backend.chargeevya.com/services/station/stationDetails/${stationId}`
-      );
-
-      if (response.status === 200) {
-        const transformedData = transformStationData(response.data);
+      const response =  StationsService.getstationDetailsById(stationId)
+      console.log(response);
+      if (response) {
+        const transformedData = transformStationData(response);
         
         navigation.navigate(strings.hometab as never, {
           screen: strings.stationdetails,
@@ -201,11 +200,12 @@ const Scan = () => {
 
     } catch (error: any) {
       throw new Error(
-        error.response?.data?.message || 
+        error || 
         `Failed to fetch station details for ID: ${stationId}`
       );
     }
   };
+
 
   if (!hasPermission) {
     return (
