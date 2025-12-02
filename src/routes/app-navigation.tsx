@@ -40,6 +40,8 @@ import AddMoney from '../screens/wallet/AddMoney';
 import AboutEvya from '../screens/station-details/AboutEvya';
 import PrivacyPolicy from '../screens/station-details/PrivacyPolicy';
 import { useCharging } from '../contexts/ChargingContext';
+import PaymentPage from '../screens/station-details/Paymentmethods';
+import FavouriteStation from '../screens/station-details/FavouriteStation';
 // import BookingSuccessPopup from '../screens/station-details/BookingSuccessPopup';
 
 const Stack = createNativeStackNavigator();
@@ -72,6 +74,9 @@ const HomeNav = () => {
       <Stack.Screen name={strings.aboutevya} component={AboutEvya} />
       <Stack.Screen name={strings.privacypolicy} component={PrivacyPolicy}/>
       <Stack.Screen name={strings.address}component={AddressScreen}/>
+      <Stack.Screen name={strings.paymentmethods}component={PaymentPage}/>
+      <Stack.Screen name={strings.favstations}component={FavouriteStation}/>
+
     </Stack.Navigator>
   );
 };

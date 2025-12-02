@@ -11,7 +11,7 @@ import {
 import { h } from '../../constants/dimensions';
 import { pallette } from '../../utils/pallette';
 import { adjust } from '../../helpers/common-functions';
-import { bold, semibold, regular } from '../../utils/fonts';
+import { bold, semibold, regular ,medium} from '../../utils/fonts';
 import Header from '../../components/header-with-skip';
 import ErrorMessage from '../../extra/errormessages';
 import BookingSuccessPopup from '../../extra/BookingSuccessPopup';
@@ -157,9 +157,9 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
         }
 
         const response = await StationsService.getPortReservations(portId);
-        console.log(response);
-        const reservations = response?.data || [];
-        console.log(reservations)
+        // console.log(reservations"response);
+        const reservations = response|| [];
+        console.log("reservations",reservations)
         const bookedSlotsList = reservations.flatMap((reservation: any) => {
           const startTime = new Date(reservation.startTime);
           const endTime = new Date(reservation.endTime);
@@ -373,10 +373,10 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
       <View>
         <View style={styles.termsContainer}>
           <Text style={styles.termsheader}>Terms & Conditions apply</Text>
-          <Text style={styles.termsText}>* ₹20 will be deducted as a reservation fee.</Text>
-          <Text style={styles.termsText}>* Slot time: {startTime} to {endTime}.</Text>
-          <Text style={styles.termsText}>* If you don't arrive within the slot, your reservation will be auto-cancelled.</Text>
-          <Text style={styles.termsText}>* Tap "Continue" to confirm your booking.</Text>
+          <Text style={styles.termsText}>*   ₹20 will be deducted as a reservation fee.</Text>
+          <Text style={styles.termsText}>*   Slot time: {startTime} to {endTime}.</Text>
+          <Text style={styles.termsText}>*   If you don't arrive within the slot, your reservation will be auto-cancelled.</Text>
+          <Text style={styles.termsText}>*   Tap "Continue" to confirm your booking.</Text>
         </View>
         <View style={styles.actionBar}>
           <TouchableOpacity
@@ -531,7 +531,7 @@ color: pallette.white,
   },
   timeGridContainer: {
     maxHeight: h * 0.35,
-    marginBottom: 20,
+    marginBottom: 12,
   },
   timeGrid: {
     flexDirection: 'row',
@@ -554,7 +554,7 @@ color: pallette.white,
     borderColor: pallette.primary,
   },
   bookedTimeSlot: {
-    backgroundColor: pallette.red,
+    backgroundColor: pallette.lightred,
   },
   pastTimeSlot: {
     backgroundColor: pallette.mediumgrey,
@@ -583,17 +583,25 @@ color: pallette.white,
     color: pallette.grey,
   },
   termsContainer: {
-    justifyContent: 'space-between',
+    backgroundColor: '#FFF4E5',
+    borderColor: '#FFD580',
+    borderWidth: 1,
+    padding: 8,
+    borderRadius: 8,
+    // marginVertical: 8,
   },
   termsheader: {
-    fontSize: adjust(12),
-    fontFamily: bold,
-    color: pallette.grey,
+   fontSize: adjust(12),
+    // marginTop: 3,
+    fontFamily: medium,
+    // marginBottom: 8,
+    color: pallette.black,
   },
   termsText: {
+  // marginTop: 9,
+    color: '#A0522D',
     fontSize: adjust(11),
-    fontFamily: regular,
-    color: pallette.grey,
+    marginBottom: 2,
   },
 });
 

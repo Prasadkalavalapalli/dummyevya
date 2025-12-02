@@ -81,9 +81,9 @@ const SessionModel: React.FC<SessionModelProps> = ({
             <Text style={styles.closeButtonText}>✕</Text>
           </TouchableOpacity>
           
-         <Image source={require("../../assets/images/icons/charge.png")}
+         {/* <Image source={require("../../assets/images/icons/charge.png")}
             style={styles.modalIcon}
-          />
+          /> */}
           <Text style={styles.modalTitle}>Thanks for choosing Evya!</Text>
           
           {/* Session Details Section */}
@@ -134,8 +134,8 @@ const SessionModel: React.FC<SessionModelProps> = ({
                 <Text style={styles.costValue}>₹ {sessionData.chargingCost}</Text>
               </View>
               <View style={styles.costRow}>
-                <Text style={styles.costLabel}>GET</Text>
-                <Text style={styles.costValue}>₹ 2.50</Text>
+                <Text style={styles.costLabel}>Tax</Text>
+                <Text style={styles.costValue}>₹ 0.00</Text>
               </View>
               <View style={styles.totalCostRow}>
                 <Text style={styles.totalCostLabel}>Total (Pass via Wallet)</Text>

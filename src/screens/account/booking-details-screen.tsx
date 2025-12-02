@@ -4,6 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
 import BookingDetailsComponent from '../station-details/booking-details';
+import { pallette } from '../../utils/pallette';
 
 /**
  * Booking Details Screen
@@ -26,8 +27,8 @@ const BookingDetails = () => {
   };
 
   return (
-    <RootScroll>
-      <Header
+     <View style={styles.container}>
+     <Header
         onback={handleBackPress}
         active={1}
         onSkip={() => {}}
@@ -35,11 +36,19 @@ const BookingDetails = () => {
         hastitle={true}
         title={'Booking Details'}
       />
+    <RootScroll>
       <BookingDetailsComponent/>
-    </RootScroll>
+    </RootScroll></View>
   );
 };
 
 export default BookingDetails;
 
-const styles = StyleSheet.create({});
+const styles = StyleSheet.create({
+  container: { 
+    flex: 1, 
+    backgroundColor:pallette.white ,
+     paddingTop: 24,
+  },
+});
+ 

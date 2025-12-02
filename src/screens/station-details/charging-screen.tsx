@@ -253,6 +253,7 @@ const Charging = () => {
         onChargingStopped={handleChargingStopped}
         isLoading={isLoading}
         status={liveChargingData.status}
+        onRefreshData={fetchChargingData} 
       />
     </RootScroll>
   );

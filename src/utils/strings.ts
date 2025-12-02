@@ -43,7 +43,8 @@ const strings = {
     privacypolicy:"PrivacyPolicy",
     address: 'AddressScreen',
     addmoney:"AddMoney",
-
+    paymentmethods:"PaymentPage",
+    favstations:"FavouriteStation"
 }
 
 export default strings;

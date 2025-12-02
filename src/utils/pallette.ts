@@ -12,7 +12,7 @@ export const pallette = {
     l4: '#58BE8C',
     l5: '#88C65F',
     gold: '#FFC02D',
-    red:"#f8c3b4ff",
+    red:"#e15c37ff",
     lightprimary:"#E6F4EA",
-    lightred:"#FFEBEB"
+    lightred:"#f7cacaff"
 }

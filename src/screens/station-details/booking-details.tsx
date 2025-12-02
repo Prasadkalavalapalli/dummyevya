@@ -356,8 +356,8 @@ const BookingDetailsComponent: React.FC = () => {
         portId: bookingData.portId,
         connectorId: bookingData.connectorId,
         reservationId: bookingData.reservationId, 
-        startTime: new Date(bookingData.startTime!),
-        endTime: new Date(bookingData.endTime!),
+        startDate: new Date(bookingData.startTime!),
+        endDate: new Date(bookingData.endTime!),
         requestType: "RemoteStart",
         idTag: user.mobileNumber,
         userId: bookingData.userId,
@@ -594,7 +594,7 @@ const BookingDetailsComponent: React.FC = () => {
 const styles = StyleSheet.create({
   container: { 
     flex: 1, 
-    padding: 16, 
+    paddingHorizontal:16, 
     backgroundColor: pallette.white 
   },
   loaderContainer: {

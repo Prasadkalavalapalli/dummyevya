@@ -1,4 +1,4 @@
-import React, {useEffect, useState} from 'react';
+import React, {ReactNode, useEffect, useState} from 'react';
 import {
   View,
   Text,
@@ -21,6 +21,7 @@ import Toast from 'react-native-toast-message';
 import StationsService from '../../axios/Apis';
 import {useAppContext} from '../../contexts/app-context';
 import {getUserDetails} from '../../redux/AuthSlice';
+import AlertMessage from '../../extra/alertmessage';
 
 const AddressScreen = () => {
   const navigation = useNavigation();
@@ -42,7 +43,7 @@ const AddressScreen = () => {
   const [pincode, setPincode] = useState('');
   const [addressName, setAddressName] = useState('Home');
   const [loading, setLoading] = useState(false);
-
+  const [alertComponent, setAlertComponent] = useState<ReactNode>(null);
   /**
    * Populate form when editing an address
    */
@@ -196,36 +197,41 @@ const AddressScreen = () => {
   /**
    * Confirm address deletion
    */
-  const handleDeleteAddress = (id: number) => {
-    Alert.alert('Delete Address', 'Are you sure you want to delete this?', [
-      {text: 'Cancel', style: 'cancel'},
-      {text: 'Delete', style: 'destructive', onPress: () => deleteAddress(id)},
-    ]);
-  };
-
-  /**
-   * Delete address API call
-   */
-  const deleteAddress = async (addressId: number) => {
-    try {
-      setLoading(true);
-      const response = await StationsService.deleteAddress(userId, addressId);
-      if (response.success) {
-        Toast.show({type: 'success', text1: 'Address deleted successfully!'});
-        await refreshUserData();
-      } else {
-        throw new Error(response.message || 'Failed to delete address');
-      }
-    } catch {
-      Toast.show({
-        type: 'error',
-        text1: 'Failed to delete address. Please try again.',
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
+/**
+ * Confirm address deletion
+ */
+const handleDeleteAddress = (id: number) => {
+  setAlertComponent(
+    <AlertMessage
+      message="Are you sure you want to delete this?"
+      showConfirm={true}
+      onClose={async (confirmed: boolean) => {
+        setAlertComponent(null);
+        if (!confirmed) return;
+        try {
+          setLoading(true);
+          
+          const response = await StationsService.deleteAddress(id);
+          console.log(response);
+          if (response.status==200) {
+            Toast.show({type: 'success', text1: 'Address deleted successfully!'});
+            await refreshUserData();
+          } else {
+            throw new Error(response.message || 'Failed to delete address');
+          }
+        } catch {
+          Toast.show({
+            type: 'error',
+            text1: 'Failed to delete address. Please try again.',
+          });
+        } finally {
+          setLoading(false);
+        }
+      }}
+    />
+  );
+};
+  
   /**
    * Edit address setup
    */
@@ -258,11 +264,11 @@ const AddressScreen = () => {
             onPress={() => handleEditAddress(item)}>
             {/* <Text style={styles.editButtonText}>Edit</Text> */}
           </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.deleteButton}
-            onPress={() => handleDeleteAddress(item.id)}>
-            {/* <Text style={styles.deleteButtonText}>Delete</Text> */}
-          </TouchableOpacity>
+                    <TouchableOpacity
+              style={styles.deleteButton}
+              onPress={() => {handleDeleteAddress(item.id),console.log(item)}}>
+              <Text style={styles.deleteButtonText}>Delete</Text>
+            </TouchableOpacity>
         </View>
       </View>
 
@@ -395,7 +401,7 @@ const AddressScreen = () => {
         )}
       </TouchableOpacity>
 
-      {/* Back Button */}
+      {/* Back Button
       <TouchableOpacity
         onPress={() => {
           setCurrentMode('list');
@@ -404,7 +410,7 @@ const AddressScreen = () => {
         }}
         style={styles.backButton}>
         <Text style={styles.backButtonText}>Back to Address List</Text>
-      </TouchableOpacity>
+      </TouchableOpacity> */}
     </View>
   );
 
@@ -414,7 +420,7 @@ const AddressScreen = () => {
   const renderList = () => (
     <View style={styles.container}>
       <View style={styles.listHeader}>
-        <Text style={styles.title}>My Addresses</Text>
+        <Text style={styles.title}></Text>
         <TouchableOpacity style={styles.addButton} onPress={handleAddNewAddress}>
           <Text style={styles.addButtonText}>+ Add New</Text>
         </TouchableOpacity>
@@ -455,6 +461,7 @@ const AddressScreen = () => {
         }
       />
       {currentMode === 'list' ? renderList() : renderForm()}
+      {alertComponent}
       <Toast position="top" visibilityTime={3000} />
     </RootScroll>
   );
@@ -462,7 +469,7 @@ const AddressScreen = () => {
 
 /* ======================= STYLES ======================= */
 const styles = StyleSheet.create({
-  container: {flex: 1, padding: 20, backgroundColor: pallette.white},
+  container: {flex: 1,paddingHorizontal:20,  backgroundColor: pallette.white},
   title: {
     fontSize: adjust(24),
     color: pallette.black,
@@ -523,7 +530,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 10,
+    marginBottom: 4,
   },
   addButton: {
     backgroundColor: pallette.primary,
@@ -564,11 +571,12 @@ const styles = StyleSheet.create({
   deleteButton: {
     paddingHorizontal: 12,
     paddingVertical: 4,
-    backgroundColor: pallette.red + '20',
+    backgroundColor: pallette.red,
+
     borderRadius: 6,
   },
   deleteButtonText: {
-    color: pallette.red,
+    color: pallette.white,
     fontSize: adjust(12),
     fontFamily: regular,
   },

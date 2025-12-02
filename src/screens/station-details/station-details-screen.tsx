@@ -9,7 +9,8 @@ import {
   FlatList,
   Linking,
   Share,
-  Alert
+  Alert,
+  ActivityIndicator
 } from "react-native";
 import { h, w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
@@ -18,6 +19,9 @@ import Icon from "react-native-vector-icons/MaterialIcons";
 import { bold, regular, medium } from "../../utils/fonts";
 import Header from "../../components/header-with-skip";
 import StationsService from "../../axios/Apis";
+import strings from "../../utils/strings";
+import { useAppContext } from "../../contexts/app-context";
+import Toast from 'react-native-toast-message';
 
 interface ConnectorCardProps {
   portId: string;
@@ -52,6 +56,12 @@ const STATUS_CONFIG = {
     bgColor: pallette.secondary,
     textColor: pallette.primary,
     text: "Available",
+    headerBg: pallette.secondary
+  },
+  Preparing: {
+    bgColor: pallette.secondary,
+    textColor: pallette.primary,
+    text: " Preparing",
     headerBg: pallette.secondary
   },
   Charging: {
@@ -103,7 +113,7 @@ const ConnectorCard: React.FC<ConnectorCardProps> = ({
 
   const statusInfo = getStatusInfo(status);
   const isSelected = selected?.slot === slot;
-  const isDisabled = status !== "Available" && status !== "Charging" && status !== "Reserved";
+  const isDisabled = status !== "Available" && status !== "Charging" && status !== "Reserved" && status !== "Preparing";
   const hasReservationInfo = reservationInfo && reservationInfo !== "No active reservation";
 
   return (
@@ -264,6 +274,41 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   const [activeTab, setActiveTab] = useState<number>(0);
   const [connectorAvailability, setConnectorAvailability] = useState<{[key: string]: any}>({});
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [favoriteStations, setFavoriteStations] = useState([]);
+  const [isStationFavorite, setIsStationFavorite] = useState(false);
+  const [loadingFavStatus, setLoadingFavStatus] = useState(false);
+
+  const { contextState } = useAppContext();
+  const { userId } = contextState;
+
+  // Define checkIfStationIsFavorite function BEFORE useEffect
+  const checkIfStationIsFavorite = async (stationId: string) => {
+    if (!userId || !stationId) return;
+    
+    setLoadingFavStatus(true);
+    try {
+      const response = await StationsService.getFavoriteStations(userId);
+      
+      if (response.success) {
+        if (Array.isArray(response.data)) {
+          // Check if current station exists in favorites
+          const exists = response.data.some(fav => 
+            fav.stationId.toString() === stationId.toString()
+          );
+          setIsStationFavorite(exists);
+        } else if (response.data?.message) {
+          // Handle "No favorite stations" message
+          if (response.data.message.includes('No favourite stations')) {
+            setIsStationFavorite(false);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error checking favorite status:', error);
+    } finally {
+      setLoadingFavStatus(false);
+    }
+  };
 
   const fetchPortAvailability = async (portId: string) => {
     try {
@@ -306,6 +351,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     
     return {
       id: sourceData.siteId || stationData.id,
+      evya: (sourceData.ownerOrgId || stationData.ownerOrgId) != null ? true : false,
       name: sourceData.siteName || stationData.name,
       address: sourceData.locations?.[0]?.address || stationData.address || "--",
       image: require("../../assets/images/chargingstation.png"),
@@ -339,6 +385,130 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     };
   };
 
+  const handleAddToFavorites = async (stationData: any) => {
+    if (!userId) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'User ID not available',
+       position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    if (!stationData?.id) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'Station data not available',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    try {
+      console.log(stationData);
+      console.log(stationData.id)
+      const response = await StationsService.addFavoriteStation(userId, stationData.id);
+      console.log(response);
+      if (response.success) {
+        if (response.data?.message) {
+          if (response.data.message.includes('already exists')) {
+            Toast.show({
+              type: 'info',
+              text1: 'Info',
+              text2: 'This station is already in your favorites',
+             position: 'top',
+              visibilityTime: 3000,
+            });
+          } else if (response.data.message.includes('added')) {
+            Toast.show({
+              type: 'success',
+              text1: 'Success',
+              text2: 'Station added to favorites!',
+              position: 'top',
+              visibilityTime: 3000,
+            });
+            setIsStationFavorite(true);
+          } else if (response.data.message.includes('Station not found')) {
+            Toast.show({
+              type: 'error',
+              text1: 'Error',
+              text2: 'Station not found',
+              position: 'top',
+              visibilityTime: 3000,
+            });
+          }
+        }
+      } else {
+        throw new Error(response.data?.message || 'Failed to add to favorites');
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message || 'Failed to add to favorites',
+       position: 'top',
+        visibilityTime: 4000,
+      });
+    }
+  };
+
+  const handleRemoveFavorite = async (stationData: any) => {
+    if (!userId) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'User ID not available',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    if (!stationData?.id) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'Station data not available',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    try {
+      const response = await StationsService.deleteFavoriteStation(userId, stationData.id);
+      
+      if (response.success) {
+        if (response.data?.message) {
+          if (response.data.message.includes('Deleted successfully')) {
+            Toast.show({
+              type: 'success',
+              text1: 'Removed',
+              text2: 'Station removed from favorites',
+             position: 'top',
+              visibilityTime: 3000,
+            });
+            setIsStationFavorite(false);
+          }
+        }
+      } else {
+        throw new Error(response.data?.message || 'Failed to remove from favorites');
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message || 'Failed to remove from favorites',
+       position: 'top',
+        visibilityTime: 4000,
+      });
+    }
+  };
+
   useEffect(() => {
     if (route.params?.station && !station) {
       try {
@@ -368,6 +538,16 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
       }
     }
   }, [station, selectedCharger]);
+
+  // Check favorite status when station or userId changes
+  useEffect(() => {
+    if (userId && station) {
+      const transformed = transformStationData(station);
+      if (transformed?.id) {
+        checkIfStationIsFavorite(transformed.id);
+      }
+    }
+  }, [userId, station]);
 
   const handleSelectConnector = (connector: any) => {
     setSelectedConnector({ 
@@ -403,6 +583,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   }
 
   const transformedStation = transformStationData(station);
+  
   if (!transformedStation) {
     return (
       <View style={styles.loadingContainer}>
@@ -414,13 +595,14 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   const tabs = ["Chargers", "Information"];
   
   const isConnectorAvailableForConnect = selectedConnector && 
-    connectorAvailability[selectedConnector.portId]?.status === "Available";
+    (connectorAvailability[selectedConnector.portId]?.status === "Available" ||  
+    connectorAvailability[selectedConnector.portId]?.status === "Preparing");
   
   const isConnectorAvailableForBooking = selectedConnector && 
     (connectorAvailability[selectedConnector.portId]?.status === "Available" || 
      connectorAvailability[selectedConnector.portId]?.status === "Reserved" || 
      connectorAvailability[selectedConnector.portId]?.status === "Charging");
-
+ 
   return (
     <View style={styles.container}>
       <Header
@@ -445,17 +627,33 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
             <Text style={styles.stationName}>
               {transformedStation.name || "Charging Station"}
             </Text>
-            <View style={styles.actionIcons}>
-              <TouchableOpacity style={styles.iconButton}>
+            
+            {loadingFavStatus ? (
+              <TouchableOpacity style={styles.iconButton} disabled>
+                <ActivityIndicator size="small" color={pallette.primary} />
+              </TouchableOpacity>
+            ) : isStationFavorite ? (
+              <TouchableOpacity 
+                style={styles.iconButton}
+                onPress={() => handleRemoveFavorite(transformedStation)}
+              >
+                <Icon name="favorite" size={24} color={pallette.red} />
+              </TouchableOpacity>
+            ) : (
+              <TouchableOpacity 
+                style={styles.iconButton}
+                onPress={() => handleAddToFavorites(transformedStation)}
+              >
                 <Icon name="favorite-border" size={24} color={pallette.primary} />
               </TouchableOpacity>
-              <TouchableOpacity 
-                style={styles.iconButton} 
+
+            ) }
+             <TouchableOpacity 
+                // style={styles.iconButton} 
                 onPress={() => handleShareStation(transformedStation)}
               >
                 <Icon name="share" size={24} color={pallette.primary} />
               </TouchableOpacity>
-            </View>
           </View>
           <View style={styles.addressContainer}>
             <Icon name="location-on" size={16} color={pallette.grey} />
@@ -526,53 +724,86 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
         )}
       </ScrollView>
 
-      <View style={styles.actionBar}>
-        <TouchableOpacity
-          style={[
-            styles.actionButton, 
-            styles.bookButton, 
-            !isConnectorAvailableForBooking && styles.disabledButton
-          ]}
-          onPress={() => isConnectorAvailableForBooking && navigation.navigate("Book Charger", { 
-            station: transformedStation, 
-            connector: selectedConnector, 
-            Charger: selectedCharger
-          })}
-          disabled={!isConnectorAvailableForBooking}
-        >
-          <Text style={[
-            styles.bookButtonText, 
-            !isConnectorAvailableForBooking && styles.disabledButtonText
-          ]}>
-            Book Now
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.actionButton, 
-            styles.connectButton, 
-            !isConnectorAvailableForConnect && styles.disabledButton
-          ]}
-          onPress={() => {
-            if (isConnectorAvailableForConnect) {
-              navigation.navigate("Connect Charger", { 
+      <View>
+        {transformedStation.evya ? (
+          // Evya Station - Book & Connect buttons
+          <View style={styles.actionBar}>
+            <TouchableOpacity
+              style={[
+                styles.actionButton, 
+                styles.bookButton, 
+                !isConnectorAvailableForBooking && styles.disabledButton
+              ]}
+              onPress={() => isConnectorAvailableForBooking && navigation.navigate("Book Charger", { 
                 station: transformedStation, 
-                connector: selectedConnector,
-                Charger: selectedCharger,
-              });
-            }
-          }}
-          disabled={!isConnectorAvailableForConnect}
-        >
-          <Text style={[
-            styles.connectButtonText, 
-            !isConnectorAvailableForConnect && styles.disabledButtonText
-          ]}>
-            Connect
-          </Text>
-        </TouchableOpacity>
+                connector: selectedConnector, 
+                Charger: selectedCharger
+              })}
+              disabled={!isConnectorAvailableForBooking}
+            >
+              <Text style={[
+                styles.bookButtonText, 
+                !isConnectorAvailableForBooking && styles.disabledButtonText
+              ]}>
+                Book Now
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.actionButton, 
+                styles.connectButton, 
+                !isConnectorAvailableForConnect && styles.disabledButton
+              ]}
+              onPress={() => {
+                if (isConnectorAvailableForConnect) {
+                  navigation.navigate("Connect Charger", { 
+                    station: transformedStation, 
+                    connector: selectedConnector,
+                    Charger: selectedCharger,
+                  });
+                }
+              }}
+              disabled={!isConnectorAvailableForConnect}
+            >
+              <Text style={[
+                styles.connectButtonText, 
+                !isConnectorAvailableForConnect && styles.disabledButtonText
+              ]}>
+                Connect
+              </Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          // Non-Evya Station - Navigate & Check In buttons
+          <View style={styles.actionBar}>
+            <TouchableOpacity
+              style={[
+                styles.actionButton, 
+                styles.bookButton
+              ]}
+              onPress={openGoogleMaps}
+            >
+              <Text style={styles.bookButtonText}>
+                Navigate
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.actionButton, 
+                styles.connectButton
+              ]}
+              onPress={() => navigation.navigate(strings.feedbackcheckin)}
+            >
+              <Text style={styles.connectButtonText}>
+                Check In
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
+      <Toast />
     </View>
   );
 };
@@ -841,3 +1072,4 @@ const styles = StyleSheet.create({
 });
 
 export default EVChargingScreen;
+

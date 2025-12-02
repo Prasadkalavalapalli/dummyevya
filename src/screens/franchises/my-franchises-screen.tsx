@@ -1,4 +1,4 @@
-import {Image, StyleSheet, Text, TouchableOpacity, View, Alert} from 'react-native';
+import {Image, StyleSheet, Text, TouchableOpacity, View} from 'react-native';
 import React, {useState, useEffect} from 'react';
 import RootScroll from '../../components/scroll-view';
 import Header from '../../components/header-with-skip';
@@ -10,50 +10,79 @@ import strings from '../../utils/strings';
 import StationsService from '../../axios/Apis';
 import { ActivityIndicator } from 'react-native';
 import { useAppContext } from '../../contexts/app-context';
+import Toast from 'react-native-toast-message';
 
 const MyFranchises = ({navigation, route}: any) => {
   const [franchises, setFranchises] = useState<any[]>([]);
   const [currentPage, setCurrentPage] = useState('main');
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
 
   // ✅ Get userId from App Context
   const { contextState } = useAppContext();
   const { userId } = contextState;
-
 
   // Load franchises from API on component mount
   useEffect(() => {
     if (userId) {
       loadFranchisesFromAPI();
     } else {
-      setError('User ID not available. Please login again.');
+      showErrorToast('User ID not available. Please login again.');
     }
   }, [userId]);
+
+  // ✅ Show success toast
+  const showSuccessToast = (message: string) => {
+    Toast.show({
+      type: 'success',
+      text1: 'Success',
+      text2: message,
+      position: 'top',
+      visibilityTime: 3000,
+    });
+  };
+
+  // ✅ Show error toast
+  const showErrorToast = (message: string) => {
+    Toast.show({
+      type: 'error',
+      text1: 'Error',
+      text2: message,
+      position: 'top',
+      visibilityTime: 4000,
+    });
+  };
+
+  // ✅ Show info toast
+  const showInfoToast = (message: string) => {
+    Toast.show({
+      type: 'info',
+      text1: 'Info',
+      text2: message,
+      position: 'top',
+      visibilityTime: 3000,
+    });
+  };
 
   // ✅ Load franchises from API only
   const loadFranchisesFromAPI = async () => {
     if (!userId) {
-    
-      setError('User ID not available');
+      showErrorToast('User ID not available');
       return;
     }
 
     setLoading(true);
-    setError('');
     
     try {
-      
       // Call the API to get requested franchises
       const response = await StationsService.getRequestedFranchises(userId);
       
-     
       if (response.success && response.data) {
-       
         if (response.data.length === 0) {
-          
           setFranchises([]);
+          if (refreshing) {
+            showInfoToast('No franchise requests found');
+          }
           return;
         }
 
@@ -85,18 +114,19 @@ const MyFranchises = ({navigation, route}: any) => {
           }
         }));
         
-       
         setFranchises(transformedFranchises);
+        
+        if (refreshing) {
+          showSuccessToast('Franchise list refreshed');
+        }
         
       } else {
         const errorMsg = response.message || 'Failed to fetch franchises';
-        
-        setError(errorMsg);
+        showErrorToast(errorMsg);
       }
-    } catch (error) {
-     
+    } catch (error: any) {
       const errorMsg = error.message || 'Network error occurred';
-      setError(errorMsg);
+      showErrorToast(errorMsg);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -126,6 +156,8 @@ const MyFranchises = ({navigation, route}: any) => {
             createdAt: new Date().toISOString(),
             status: newFranchise.status || 'pending'
           }];
+          
+          showSuccessToast('New franchise request added');
         } else {
           updatedFranchises = prev;
         }
@@ -145,12 +177,21 @@ const MyFranchises = ({navigation, route}: any) => {
   }, [route.params?.newFranchise, navigation]);
 
   const handleRequestFranchise = () => {
+    if (!userId) {
+      showErrorToast('User ID not available. Please login again.');
+      return;
+    }
+    
     navigation.navigate(strings.reqfranchise, {
       userId: userId
     });
   };
 
   const handleViewFranchises = () => {
+    if (franchises.length === 0) {
+      showInfoToast('No franchise requests yet');
+      return;
+    }
     setCurrentPage('list');
   };
 
@@ -159,17 +200,17 @@ const MyFranchises = ({navigation, route}: any) => {
   };
 
   const handleFranchisePress = (franchise: any) => {
-    navigation.navigate('FranchiseDetails', { franchise });
+    // navigation.navigate('FranchiseDetails', { franchise });
   };
 
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'approved':
-        return pallette.success || '#4CAF50';
+        return pallette.primary || '#4CAF50';
       case 'pending':
         return pallette.warning || '#FF9800';
       case 'rejected':
-        return pallette.error || '#F44336';
+        return pallette.red || '#F44336';
       default:
         return pallette.grey;
     }
@@ -190,183 +231,167 @@ const MyFranchises = ({navigation, route}: any) => {
 
   // Main Page Component
   const MainPage = () => (
-    <RootScroll>
-      <Header
-        onback={() => navigation.goBack()}
-        active={1}
-        onSkip={() => {}}
-        skippable={false}
-        hastitle={true}
-        title={'My Franchises'}
-      />
-      
-      {/* REQUEST FRANCHISE SECTION */}
-      <View style={styles.requestSection}>
-        <View style={styles.imageContainer}>
-          <Image
-            source={require('../../assets/images/onboarding/on3.png')}
-            style={styles.image}
-          />
-        </View>
-        <View style={styles.textContainer}>
-          <Text style={styles.heading}>
-            Own the Future with Evya{'\n'}EV Charging Stations!
-          </Text>
-          <Text style={styles.subHeading}>
-            Partner with EVya and launch your franchise today to profit in the booming EV charging market!
-          </Text>
-        </View>
-        <TouchableOpacity
-          onPress={handleRequestFranchise}
-          style={styles.requestButton}>
-          <Text style={styles.requestButtonText}>Request New Franchise</Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* VIEW EXISTING FRANCHISES SECTION */}
-      <View style={styles.viewSection}>
-        <View style={styles.viewContent}>
-          <Text style={styles.viewTitle}>View Your Franchise Requests</Text>
-          <Text style={styles.viewSubtitle}>
-            Check the status of your submitted franchise applications and manage your existing requests
-          </Text>
-          <TouchableOpacity
-            onPress={handleViewFranchises}
-            style={styles.viewButton}>
-            <Text style={styles.viewButtonText}>
-              {franchises.length > 0 
-                ? `View My Franchises (${franchises.length})` 
-                : 'View My Franchises'
-              }
+    <View style={styles.Container}>
+      <RootScroll>
+        <Header
+          onback={() => navigation.goBack()}
+          active={1}
+          onSkip={() => {}}
+          skippable={false}
+          hastitle={true}
+          title={'My Franchises'}
+        />
+        
+        {/* REQUEST FRANCHISE SECTION */}
+        <View style={styles.requestSection}>
+          <View style={styles.imageContainer}>
+            <Image
+              source={require('../../assets/images/onboarding/on3.png')}
+              style={styles.image}
+            />
+          </View>
+          <View style={styles.textContainer}>
+            <Text style={styles.heading}>
+              Own the Future with Evya{'\n'}EV Charging Stations!
             </Text>
+            <Text style={styles.subHeading}>
+              Partner with EVya and launch your franchise today to profit in the booming EV charging market!
+            </Text>
+          </View>
+          <TouchableOpacity
+            onPress={handleRequestFranchise}
+            style={styles.requestButton}>
+            <Text style={styles.requestButtonText}>Request New Franchise</Text>
           </TouchableOpacity>
         </View>
-      </View>
-    </RootScroll>
+
+        {/* VIEW EXISTING FRANCHISES SECTION */}
+        <View style={styles.viewSection}>
+          <View style={styles.viewContent}>
+            <Text style={styles.viewTitle}>View Your Franchise Requests</Text>
+            <Text style={styles.viewSubtitle}>
+              Check the status of your submitted franchise applications and manage your existing requests
+            </Text>
+            <TouchableOpacity
+              onPress={handleViewFranchises}
+              style={styles.viewButton}>
+              <Text style={styles.viewButtonText}>
+                {franchises.length > 0 
+                  ? `View My Franchises (${franchises.length})` 
+                  : 'View My Franchises'
+                }
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </RootScroll>
+      <Toast />
+    </View >
   );
 
   // Franchise List Page Component
   const FranchiseListPage = () => (
-    <RootScroll onRefresh={handleRefresh} refreshing={refreshing}>
+    <View style={styles.Container}>
       <Header
-        onback={handleBackToMain}
-        active={1}
-        onSkip={() => {}}
-        skippable={false}
-        hastitle={true}
-        title={'My Franchise Requests'}
-      />
-      
-      {/* Error Message */}
-      {error ? (
-        <View style={styles.errorContainer}>
-          <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity onPress={loadFranchisesFromAPI} style={styles.retryButton}>
-            <Text style={styles.retryButtonText}>Retry</Text>
-          </TouchableOpacity>
-        </View>
-      ) : null}
-
-      {/* Loading Indicator */}
-      {loading && franchises.length === 0 ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={pallette.primary} />
-          <Text style={styles.loadingText}>Loading your franchises...</Text>
-        </View>
-      ) : (
-        <>
-          {/* Franchise List Header */}
-          {/* <View style={styles.listHeader}>
-            <Text style={styles.listTitle}>Franchise Requests</Text>
-            <Text style={styles.listSubtitle}>
-              {franchises.length} franchise{franchises.length !== 1 ? 's' : ''} requested
-            </Text>
-          </View> */}
-
-          {/* Franchise List */}
-          {franchises.length > 0 ? (
-            <View style={styles.franchisesList}>
-              {franchises.map((franchise, index) => (
-                <TouchableOpacity 
-                  key={franchise.id || index} 
-                  style={styles.franchiseCard}
-                  onPress={() => handleFranchisePress(franchise)}
-                >
-                  <View style={styles.franchiseHeader}>
-                    <Image 
-                      source={franchise?.image || require('../../assets/images/franchises/f1.png')} 
-                      style={styles.franchiseImage} 
-                    />
-                    <View style={styles.franchiseInfo}>
-                      <Text style={styles.franchiseName}>{franchise?.name}</Text>
-                      <Text style={styles.franchiseLocation}>{franchise?.location}</Text>
-                      <Text style={styles.franchiseType}>{franchise?.locationType}</Text>
-                    </View>
-                  </View>
-                  
-                  <View style={styles.franchiseDetails}>
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Site Name:</Text>
-                      <Text style={styles.detailValue}>{franchise?.apiData?.sitename || 'N/A'}</Text>
+          onback={handleBackToMain}
+          active={1}
+          onSkip={() => {}}
+          skippable={false}
+          hastitle={true}
+          title={'My Franchise Requests'}
+        />
+      <RootScroll onRefresh={handleRefresh} refreshing={refreshing}>
+        
+        
+        {/* Loading Indicator */}
+        {loading && franchises.length === 0 ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={pallette.primary} />
+            <Text style={styles.loadingText}>Loading your franchises...</Text>
+          </View>
+        ) : (
+          <>
+            {/* Franchise List */}
+            {franchises.length > 0 ? (
+              <View style={styles.franchisesList}>
+                {franchises.map((franchise, index) => (
+                  <TouchableOpacity 
+                    key={franchise.id || index} 
+                    style={styles.franchiseCard}
+                    onPress={() => handleFranchisePress(franchise)}
+                  >
+                    <View style={styles.franchiseHeader}>
+                      <Image 
+                        source={franchise?.image || require('../../assets/images/franchises/f1.png')} 
+                        style={styles.franchiseImage} 
+                      />
+                      <View style={styles.franchiseInfo}>
+                        <Text style={styles.franchiseName}>{franchise?.name}</Text>
+                        <Text style={styles.franchiseLocation}>{franchise?.location}</Text>
+                        <Text style={styles.franchiseType}>{franchise?.locationType}</Text>
+                      </View>
                     </View>
                     
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Category:</Text>
-                      <Text style={styles.detailValue}>{franchise?.apiData?.category || 'N/A'}</Text>
+                    <View style={styles.franchiseDetails}>
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Site Name:</Text>
+                        <Text style={styles.detailValue}>{franchise?.apiData?.sitename || 'N/A'}</Text>
+                      </View>
+                      
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Category:</Text>
+                        <Text style={styles.detailValue}>{franchise?.apiData?.category || 'N/A'}</Text>
+                      </View>
+                      
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Chargers:</Text>
+                        <Text style={styles.detailValue}>
+                          {franchise?.active || 0} / {franchise?.total || 0} Active
+                        </Text>
+                      </View>
+                      
+                      <View style={styles.detailRow}>
+                        <Text style={styles.detailLabel}>Contact:</Text>
+                        <Text style={styles.detailValue}>{franchise?.apiData?.mobileNumber || 'N/A'}</Text>
+                      </View>
                     </View>
                     
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Chargers:</Text>
-                      <Text style={styles.detailValue}>
-                        {franchise?.active || 0} / {franchise?.total || 0} Active
-                      </Text>
+                    <View style={styles.statusContainer}>
+                      <View 
+                        style={[
+                          styles.statusBadge, 
+                          {backgroundColor: getStatusColor(franchise?.status)}
+                        ]}
+                      >
+                        <Text style={styles.statusText}>
+                          {getStatusText(franchise?.status)}
+                        </Text>
+                      </View>
                     </View>
-                    
-                    <View style={styles.detailRow}>
-                      <Text style={styles.detailLabel}>Contact:</Text>
-                      <Text style={styles.detailValue}>{franchise?.apiData?.mobileNumber || 'N/A'}</Text>
-                    </View>
-                  </View>
-                  
-                  <View style={styles.statusContainer}>
-                    <View 
-                      style={[
-                        styles.statusBadge, 
-                        {backgroundColor: getStatusColor(franchise?.status)}
-                      ]}
-                    >
-                      <Text style={styles.statusText}>
-                        {getStatusText(franchise?.status)}
-                      </Text>
-                    </View>
-                  </View>
-                  
-                  {/* <Image
-                    source={require('../../assets/images/icons/right.png')}
-                    style={styles.arrowIcon}
-                  /> */}
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : (
+              <View style={styles.emptyListState}>
+                <Image
+                  source={require('../../assets/images/onboarding/on3.png')}
+                  style={styles.emptyListImage}
+                />
+                <Text style={styles.emptyListText}>
+                  No franchise requests yet.{'\n'}Start by requesting your first franchise!
+                </Text>
+                <TouchableOpacity
+                  onPress={handleRequestFranchise}
+                  style={styles.emptyListButton}>
+                  <Text style={styles.emptyListButtonText}>Request Franchise</Text>
                 </TouchableOpacity>
-              ))}
-            </View>
-          ) : (
-            <View style={styles.emptyListState}>
-              <Image
-                source={require('../../assets/images/onboarding/on3.png')}
-                style={styles.emptyListImage}
-              />
-              <Text style={styles.emptyListText}>
-                No franchise requests yet.{'\n'}Start by requesting your first franchise!
-              </Text>
-              <TouchableOpacity
-                onPress={handleRequestFranchise}
-                style={styles.emptyListButton}>
-                <Text style={styles.emptyListButtonText}>Request Franchise</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-        </>
-      )}
-    </RootScroll>
+              </View>
+            )}
+          </>
+        )}
+      </RootScroll>
+      <Toast />
+    </View>
   );
 
   // Render the appropriate page based on currentPage state
@@ -376,32 +401,7 @@ const MyFranchises = ({navigation, route}: any) => {
 export default MyFranchises;
 
 const styles = StyleSheet.create({
-  // Error and Loading States
-  errorContainer: {
-    backgroundColor: pallette.error + '20',
-    padding: w * 0.04,
-    margin: w * 0.025,
-    borderRadius: w * 0.02,
-    alignItems: 'center',
-  },
-  errorText: {
-    fontSize: adjust(14),
-    color: pallette.error,
-    fontFamily: regular,
-    textAlign: 'center',
-    marginBottom: h * 0.01,
-  },
-  retryButton: {
-    paddingHorizontal: w * 0.04,
-    paddingVertical: w * 0.02,
-    backgroundColor: pallette.primary,
-    borderRadius: w * 0.02,
-  },
-  retryButtonText: {
-    color: pallette.white,
-    fontSize: adjust(12),
-    fontFamily: medium,
-  },
+  // Loading States
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -414,7 +414,12 @@ const styles = StyleSheet.create({
     fontFamily: regular,
     marginTop: h * 0.02,
   },
-
+Container: {
+    flex: 1,
+    backgroundColor: pallette.white,
+    paddingTop:24,
+  
+  },
   // Main Page Styles
   requestSection: {
     backgroundColor: pallette.white,
@@ -513,26 +518,6 @@ const styles = StyleSheet.create({
     color: pallette.primary,
     fontSize: adjust(14),
     fontFamily: medium,
-  },
-
-  // Franchise List Page Styles
-  listHeader: {
-    paddingHorizontal: w * 0.05,
-    paddingVertical: h * 0.02,
-    borderBottomWidth: 1,
-    borderBottomColor: pallette.lightgrey,
-    backgroundColor: pallette.white,
-  },
-  listTitle: {
-    fontSize: adjust(18),
-    color: pallette.black,
-    fontFamily: semibold,
-    marginBottom: h * 0.005,
-  },
-  listSubtitle: {
-    fontSize: adjust(12),
-    color: pallette.grey,
-    fontFamily: regular,
   },
 
   // Empty List State
@@ -651,13 +636,5 @@ const styles = StyleSheet.create({
     fontSize: adjust(10),
     color: pallette.white,
     fontFamily: medium,
-  },
-  arrowIcon: {
-    height: h * 0.02,
-    width: h * 0.02,
-    resizeMode: 'contain',
-    position: 'absolute',
-    right: w * 0.04,
-    top: w * 0.04,
   },
 });

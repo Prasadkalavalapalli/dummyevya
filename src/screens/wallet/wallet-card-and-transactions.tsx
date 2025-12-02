@@ -41,7 +41,7 @@ export const TransactionItem: React.FC<{ item: Transaction }> = ({ item }) => (
       <Text style={[styles.transactionAmount, item.isCredit ? styles.credit : styles.debit]}>
         {item.amount}
       </Text>
-      <Ionicons name="arrow-forward" size={20} color="#000" style={styles.arrowIcon} />
+      {/* <Ionicons name="arrow-forward" size={20} color="#000" style={styles.arrowIcon} /> */}
     </View>
   </View>
 );
@@ -267,7 +267,7 @@ const styles = StyleSheet.create({
   viewAllText: { 
     fontSize: 14, 
     color: pallette.primary, 
-    fontFamily: semibold 
+    fontFamily: bold 
   },
   listContainer: { 
     paddingBottom: 16 
@@ -303,7 +303,8 @@ const styles = StyleSheet.create({
   },
   transactionAmount: { 
     fontSize: 16, 
-    fontFamily: semibold 
+    fontFamily: semibold, 
+    paddingEnd:20
   },
   credit: { 
     color: pallette.primary 

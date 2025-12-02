@@ -145,66 +145,92 @@ const Scan = () => {
     
     return transformedData;
   };
-
-  const processQRCode = async (qrData: string) => {
-    let siteId, stationId, portId;
-
-    if (qrData.includes('siteId') && qrData.includes('stationId') && qrData.includes('portId')) {
-      try {
-        let paramsString = qrData;
-        if (qrData.includes('?')) {
-          paramsString = qrData.split('?')[1];
-        }
-        
-        const params = new URLSearchParams(paramsString);
-        siteId = params.get('siteId');
-        stationId = params.get('stationId');
-        portId = params.get('portId');
-      } catch (error) {
-        const siteMatch = qrData.match(/siteId=([^&]+)/);
-        const stationMatch = qrData.match(/stationId=([^&]+)/);
-        const portMatch = qrData.match(/portId=([^&]+)/);
-        
-        siteId = siteMatch ? siteMatch[1] : null;
-        stationId = stationMatch ? stationMatch[1] : null;
-        portId = portMatch ? portMatch[1] : null;
-      }
-    }
-
-    if (!siteId || !stationId || !portId) {
-      throw new Error(
-        `Invalid QR code format.\n\nExpected: siteId=123&stationId=456&portId=789\n\nReceived: ${qrData}`
-      );
-    }
-
-    await callStationAPI(stationId, siteId, portId);
-  };
-
-  const callStationAPI = async (stationId: string, siteId: string, portId: string) => {
+ const processQRCode = async (qrData: string) => {
+  let siteId, stationId, portId;
+  
+  console.log('QR Data received:', qrData); // Add this for debugging
+  
+  if (qrData.includes('siteId') && qrData.includes('stationId') && qrData.includes('portId')) {
     try {
-      const response =  StationsService.getstationDetailsById(stationId)
-      console.log(response);
-      if (response) {
-        const transformedData = transformStationData(response);
-        
-        navigation.navigate(strings.hometab as never, {
-          screen: strings.stationdetails,
-          params: { 
-            station: transformedData,
-          },
-        } as never);
-        
-      } else {
-        throw new Error('Invalid API response format');
+      let paramsString = qrData;
+      
+      // Extract query parameters if URL contains '?'
+      if (qrData.includes('?')) {
+        // FIX: Use qrData, not scannedData
+        paramsString = qrData.split('?')[1];
       }
-
-    } catch (error: any) {
-      throw new Error(
-        error || 
-        `Failed to fetch station details for ID: ${stationId}`
-      );
+      
+      console.log('Params string to parse:', paramsString); // Add this
+      
+      const params = new URLSearchParams(paramsString);
+      siteId = params.get('siteId');
+      stationId = params.get('stationId');
+      portId = params.get('portId');
+      
+      console.log('Extracted values:', { siteId, stationId, portId }); // Add this
+      
+    } catch (error) {
+      console.log('URLSearchParams failed, trying regex:', error);
+      const siteMatch = qrData.match(/siteId=([^&]+)/);
+      const stationMatch = qrData.match(/stationId=([^&]+)/);
+      const portMatch = qrData.match(/portId=([^&]+)/);
+      
+      siteId = siteMatch ? siteMatch[1] : null;
+      stationId = stationMatch ? stationMatch[1] : null;
+      portId = portMatch ? portMatch[1] : null;
+      
+      console.log('Regex extracted:', { siteId, stationId, portId }); // Add this
     }
-  };
+  }
+
+  console.log('Final values before validation:', { siteId, stationId, portId }); // Add this
+  
+  if (!siteId || !stationId || !portId) {
+    throw new Error(
+      `Invalid QR code format.\n\nExpected: https://backend.chargeevya.com/?siteId=0&stationId=9&portId=0 \n\nReceived: ${qrData}`
+    );
+  }
+
+  await callStationAPI(stationId, siteId, portId);
+};
+
+ const callStationAPI = async (stationId: string, siteId: string, portId: string) => {
+  try {
+    console.log('Calling API with stationId:', stationId);
+    
+    // Try with await and handle the promise properly
+    const response = await StationsService.getstationById(stationId);
+    //https://backend.chargeevya.com/?siteId=0&stationId=9&portId=0  this is the qr url remember this
+    console.log('API Response object:', response);
+    console.log('Response status:', response?.status);
+    console.log('Response data:', response?.data);
+    
+    if (response && response.data) {
+      const transformedData = transformStationData(response.data);
+      console.log('Transformed data:', transformedData);
+      
+      navigation.navigate(strings.hometab as never, {
+        screen: strings.stationdetails,
+        params: { 
+          station: transformedData,
+        },
+      } as never);
+    } else {
+      console.log('Response structure:', response);
+      throw new Error('INVALID Station Details');
+    }
+
+  } catch (error: any) {
+    console.error('Full API Error:', error);
+    console.error('Error message:', error.message);
+    console.error('Error response:', error.response);
+    
+    throw new Error(
+      error?.message || 
+      `Failed to fetch station details for station ID: ${stationId}`
+    );
+  }
+};
 
 
   if (!hasPermission) {

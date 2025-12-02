@@ -433,10 +433,10 @@ const getCurrentISTISO = (): string => {
         return false;
       }
       
-      if (portAvailability.status !== 'Available') {
-        showAlert(`Port is currently ${portAvailability.status}. Please try another port.`);
-        return false;
-      }
+      // if (portAvailability.status === 'Charging') {
+      //   showAlert(`Port is currently ${portAvailability.status}. Please try another port.`);
+      //   return false;
+      // }
     }
 
     if (activeTab === 0) {
@@ -584,8 +584,10 @@ console.log(updatedPayload),console.log(response.data)
       const actualUnits = getActualUnits();
       const actualPercentage = getActualPercentage();
       const actualTime = getActualTime();
-
-      const startTime = new Date();
+const currentLocalTime = new Date();
+    
+    // Add 5 hours 30 minutes to convert to UTC
+    const startTime = new Date(currentLocalTime.getTime() + (5 * 60 * 60 * 1000) + (30 * 60 * 1000));
       const endTime = new Date(startTime.getTime() + actualTime * 60000);
 
       const updatedPayload = {
@@ -595,15 +597,16 @@ console.log(updatedPayload),console.log(response.data)
         requestType: "RemoteStart",
         idTag: user.mobileNumber,
         userId: userId,
-        startTime: startTime.toISOString(),
-        expiryDateTime: endTime.toISOString(),
+        startDate: startTime.toISOString(),
+       endDate: endTime.toISOString(),
       };
 
+      console.log( updatedPayload )
       const response = await StationsService.occprequests(updatedPayload);
-
+      console.log(response);
       if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
         showAlert("Charging session started successfully");
-        
+        console.log(response.data);
         setTimeout(() => {
           nav(navigation, strings.charging, { 
             station, 
@@ -620,9 +623,10 @@ console.log(updatedPayload),console.log(response.data)
             }
           });
         }, 1000);
-      } else {
-        showAlert(response.data?.message || "Failed to start charging session");
       }
+      //  else {
+      //   showAlert(response.data?.message || "Failed to start charging session");
+      // }
 
     } catch (error: any) {
       showAlert(error || "Network error. Please check your connection and try again.");

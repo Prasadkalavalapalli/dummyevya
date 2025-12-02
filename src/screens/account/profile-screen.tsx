@@ -164,7 +164,9 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
         .then((response: any) => {
           dispatch(getUserDetails(userId));
           Toast.show({type: 'success', text1: 'Profile updated successfully!'});
-          navigation.goBack();
+           setTimeout(() => {
+              navigation.goBack();
+            }, 2000);
         })
         .catch((err: any) => {
           Toast.show({type: 'error', text1: err?.message || 'Profile update failed'});
@@ -188,7 +190,9 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
                 routes: [{ name: 'Home' }],
               });
             } else {
+               setTimeout(() => {
               navigation.navigate('Login');
+            }, 2000); 
             }
           } else {
             throw new Error(response || 'Registration failed');

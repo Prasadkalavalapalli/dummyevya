@@ -29,9 +29,7 @@ const Account = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <RootScroll>
-        {/* Header with back button and title */}
-        <Header 
+       <Header 
           title="Account"
           onback={handleBackPress}
           active={1}
@@ -39,6 +37,9 @@ const Account = ({ navigation }: any) => {
           skippable={false}
           hastitle={true}
         />
+      <RootScroll>
+        {/* Header with back button and title */}
+       
         
         {/* Account tabs for navigation between account sections */}
         <AccountTabs navigation={navigation}/>
@@ -56,6 +57,7 @@ const styles = StyleSheet.create({
    */
   container: { 
     flex: 1, 
-    backgroundColor: pallette.white 
+    backgroundColor: pallette.white ,
+     paddingTop: 24,
   },
 });

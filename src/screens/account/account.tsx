@@ -61,8 +61,8 @@ const AccountTabs: React.FC<AccountTabsProps> = ({ navigation }) => {
       id: "2", 
       title: "Favourite Stations", 
       icon: "heart", 
-      onPress: () => {},  
-      gap: true
+      onPress: () =>nav(navigation, strings.favstations) ,  
+     
     },
     { 
       id: "3", 
@@ -86,8 +86,8 @@ const AccountTabs: React.FC<AccountTabsProps> = ({ navigation }) => {
       id: "6", 
       title: "Payment Methods", 
       icon: "credit-card", 
-      onPress: () => {}, 
-      gap: true 
+      onPress: () => nav(navigation, strings.paymentmethods), 
+      
     },
     { 
       id: "7", 
@@ -106,7 +106,7 @@ const AccountTabs: React.FC<AccountTabsProps> = ({ navigation }) => {
       title: "About Evya", 
       icon: "info-circle", 
       onPress: () => nav(navigation, strings.aboutevya), 
-      gap: true 
+     
     },
   ];
 
@@ -221,7 +221,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#fff",
-    padding: 16,
+    paddingHorizontal: 16
   },
   profileSection: {
     flexDirection: "row",
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   menuItem: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: pallette.lightgrey,
+    // backgroundColor: pallette.lightgrey,
     padding: 14,
     marginBottom: 8,
   },

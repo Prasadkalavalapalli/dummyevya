@@ -24,8 +24,7 @@ const MyBookings = ({ navigation }: any) => {
 
   return (
     <View style={styles.container}>
-      <RootScroll>
-        <Header
+       <Header
           onback={() => navigation.goBack()}
           active={1}
           onSkip={() => {}}
@@ -33,10 +32,12 @@ const MyBookings = ({ navigation }: any) => {
           hastitle={true}
           title={'My Bookings'}
         />
-        <TopTabs 
+         <TopTabs 
           tabs={tabs} 
           onTabChange={handleTabChange} 
         />
+      <RootScroll>
+       
         <ScheduleList 
           navigation={navigation} 
           activeTabIndex={activeTabIndex} 
@@ -50,6 +51,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: pallette.white,
+    paddingTop:24,
   },
 });
 

@@ -6,8 +6,10 @@ import {
   TouchableOpacity, 
   Image, 
   ActivityIndicator,
-  Animated
+  Animated,
+  RefreshControl
 } from "react-native";
+import Icon from "react-native-vector-icons/MaterialIcons";
 import Svg, { Circle } from "react-native-svg";
 import { useNavigation } from "@react-navigation/native";
 import { useSelector } from "react-redux";
@@ -20,6 +22,8 @@ import StationsService from "../../axios/Apis";
 import ErrorMessage from "../../extra/errormessages";
 import { useCharging } from "../../contexts/ChargingContext";
 import SessionModel from "../ChargingScreen/SessionModel";
+import Charging from "./charging-screen";
+import Toast from "react-native-toast-message";
 
 // ===================================================================
 // INTERFACES
@@ -53,6 +57,7 @@ interface ChargingStatusProps {
   onChargingStopped: () => void;
   isLoading?: boolean;
   status: 'Charging' | 'Completed' | 'Stopped' | 'Finishing' | 'Error' | 'Available';
+  onRefreshData?: () => Promise<void>; 
 }
 
 interface SessionData {
@@ -275,7 +280,7 @@ const CircularProgress = memo<CircularProgressProps>(({
           strokeWidth={strokeWidth} 
           fill="none" 
         />
-        <Circle
+                <Circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -285,6 +290,7 @@ const CircularProgress = memo<CircularProgressProps>(({
           strokeDashoffset={circumference - progress}
           strokeLinecap="round"
           fill="none"
+          transform={`rotate(-90, ${size / 2}, ${size / 2})`}
         />
       </Svg>
       
@@ -330,9 +336,13 @@ interface StationInfoProps {
   station: Station | null;
   connector: Connector | null;
   charger: Charger | null;
+   onRefresh?: () => void; // ADD THIS
+  isLoading?: boolean; // ADD THIS
 }
 
-const StationInfo = memo<StationInfoProps>(({ station, connector, charger }) => (
+const StationInfo = memo<StationInfoProps>(({ station, connector, charger ,onRefresh, // ADD THIS
+  isLoading = false // ADD THIS
+}) => (
   <View style={styles.stationContainer}>
     <View style={styles.stationInfo}>
       <Text style={styles.stationName} numberOfLines={1}>
@@ -345,6 +355,21 @@ const StationInfo = memo<StationInfoProps>(({ station, connector, charger }) => 
         Connector {connector?.slot || connector?.connectorId} • {connector?.connectorType || "Type not specified"}
       </Text>
     </View>
+    <View>
+ {/* ADD THE RELOAD BUTTON */}
+    <TouchableOpacity 
+      style={styles.reloadButton}
+      onPress={onRefresh}
+      disabled={isLoading}
+    >
+      {isLoading ? (
+        <ActivityIndicator size="small" color={pallette.primary} />
+      ) : (
+        <Icon name='refresh' size={24} color={pallette.primary} />
+      )}
+    </TouchableOpacity>
+</View>
+  
   </View>
 ));
 
@@ -374,13 +399,14 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   onChargingStarted,
   onChargingStopped,
   isLoading = false,
+  onRefreshData, 
 }) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedFeedback, setSelectedFeedback] = useState<string | null>(null);
   const [alertMessage, setAlertMessage] = useState("");
   const [isStopping, setIsStopping] = useState(false);
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
-  
+   const [reloading, setReloading] = useState(false);
   const { userId } = useAppContext().contextState;
   const { startCharging, stopCharging, chargingSession } = useCharging();
   const navigation = useNavigation();
@@ -393,6 +419,37 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   const progressStrokeWidth = w * 0.03;
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.Default;
 
+   const handleRefreshData = useCallback(async () => {
+    if (reloading || !onRefreshData) return;
+    
+    setReloading(true);
+    
+    try {
+      // Call the function passed from parent
+      await onRefreshData();
+      
+      // Show success toast
+      Toast.show({
+        type: 'success',
+        text1: 'Success',
+        text2: 'Charging data refreshed!',
+        position: 'top',
+        visibilityTime: 2000,
+      });
+      
+    } catch (error) {
+      // Handle error
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'Failed to refresh charging data',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+    } finally {
+      setReloading(false);
+    }
+  }, [reloading, onRefreshData]);
   useEffect(() => {
     const initializeSession = async () => {
       if (isInitializingRef.current || chargingSession || status !== 'Charging') {
@@ -619,6 +676,8 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         station={currentStation}
         connector={currentConnector}
         charger={currentCharger}
+        onRefresh={handleRefreshData} // Pass the function here
+        isLoading={reloading} 
       />
 
       <View style={styles.detailsContainer}>
@@ -718,6 +777,19 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     position: 'relative',
   },
+  reloadButton: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: pallette.white,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 44,
+    height: 44,
+    marginLeft: 12,
+    borderWidth: 1,
+    borderColor: pallette.primary,
+  },
+  
   chargeIcon: { 
     position: "absolute", 
     top: "20%", 

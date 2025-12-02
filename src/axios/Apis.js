@@ -4,7 +4,8 @@ import { ConvertedEVStations } from "../Apev/ConvertedEVStations";
 const API_URL = "https://backend.chargeevya.com/services/station";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
 const BASE_URL = "https://backend.chargeevya.com/api/mobile";
-const OCPP_URL="https://ocpp.chargeevya.com/ocpp";
+const baseurl="https://backend.chargeevya.com/services";
+const OCPP_URL="http://13.232.8.31:8085/ocpp";
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -533,8 +534,7 @@ addAddress: async (userId, addressData, signal = null) => {
 
 requestFranchise: async (franchiseData) => {
   try {
-    const response = await axios.post(
-      "https://backend.chargeevya.com/services/station/request-franchise",
+    const response = await axios.post(`${API_URL}/request-franchise`,
       franchiseData,
       { 
         headers: { 
@@ -563,21 +563,14 @@ requestFranchise: async (franchiseData) => {
 // Add this to your existing StationsService object
 getRequestedFranchises: async (userId) => {
   try {
-    const response = await axios.get(
-      `https://backend.chargeevya.com/services/station/requested-franchises/${userId}`,
-      { 
-        headers: { 
-          'Content-Type': 'application/json',
-        } 
-      }
-    );
+    const response = await axios.get(`${API_URL}/requestedFranchise/user/${userId}`);
 
     console.log('Franchises API Response:', response.data);
     
     return {
       success: true,
       message: "Franchises fetched successfully",
-      data: response.data.data || [] // Extract the data array from response
+      data: response.data || [] // Extract the data array from response
     };
   } catch (error) {
     console.error("Get Franchises Error:", error);
@@ -598,7 +591,12 @@ getRequestedFranchises: async (userId) => {
     console.log(data);
     const response = await axios.post(`${OCPP_URL}/request`, data);
     console.log(data);
-    return response;
+    // return response;
+    return {
+        success: response.status,
+        data: response.data,
+        message: response.data.message,
+      };
   } catch (error) {
     return handleError(error, "Failed to  request the ocpp");
   }
@@ -609,6 +607,14 @@ getRequestedFranchises: async (userId) => {
   try {
     const response = await axios.get(`${API_URL}/stationDetails/${stationId}`);
     return response.data;
+  } catch (error) {
+    return handleError(error, "Failed to fetch reservation details");
+  }
+},
+getstationById : async (stationId) => {
+  try {
+    const response = await axios.get(`${API_URL}/stationDetails/${stationId}`);
+    return response;
   } catch (error) {
     return handleError(error, "Failed to fetch reservation details");
   }
@@ -809,10 +815,121 @@ calculateCharging: async (portCapacity, pricePerUnit, requestBody) => {
     return handleError(error, "Failed to calculate charging details");
   }
 },
+
+addFavoriteStation: async (userId, stationId) => {
+    try {
+      const response = await axios.post(
+        `${API_URL}/addFavStation/${userId}`,
+        { stationId });
+      return {
+        success: response.status,
+        data: response.data,
+        message: ''
+      };
+    } catch (error) {
+      return handleError(error, "Failed to add favorite station");
+    }
+  },
+
+  // Get Favorite Stations for User
+  getFavoriteStations: async (userId) => {
+    try {
+      const response = await axios.get(
+        `${API_URL}/getFavStation/user/${userId}`,
+      );
+     return {
+        success: response.status,
+        data: response.data,
+        message: ''
+      };
+    } catch (error) {
+      return handleError(error, "Failed to fetch favorite stations");
+    }
+  },
+
+  // Delete Favorite Station
+  deleteFavoriteStation: async (userId, stationId) => {
+    try {
+      const response = await axios.delete(
+        `${API_URL}/deleteFavStation/${userId}`,
+        {
+          data: { stationId },
+        }
+      );
+     return {
+        success: response.status,
+        data: response.data,
+        message: ''
+      };
+    } catch (error) {
+      return handleError(error, "Failed to delete favorite station");
+    }
+  },
+
+ // Delete Address
+  deleteAddress: async (AddressId) => {
+    try {
+      const response = await axios.delete(
+        `${BASE_URL}/deleteAddress/${AddressId}`
+      );
+     return {
+        status: response.status,
+        data: response.data,
+        message: ''
+      };
+    } catch (error) {
+      return handleError(error, "Failed to delete favorite station");
+    }
+  },
+  // Fetch all tickets
+getTickets: async () => {
+  try {
+    const response = await axios.get(
+      `${baseurl}/issues/tickets`
+    );
+    return {
+      status: response.status,
+      data: response.data,
+      message: 'Tickets fetched successfully'
+    };
+  } catch (error) {
+    return handleError(error, "Failed to fetch tickets");
+  }
+},
+
+// Create a new ticket
+createTicket: async (ticketData) => {
+  try {
+    const response = await axios.post(
+      `${baseurl}/issues/createticket`,
+      ticketData
+    );
+    return {
+      status: response.status,
+      data: response.data,
+      message: 'Ticket created successfully'
+    };
+  } catch (error) {
+    return handleError(error, "Failed to create ticket");
+  }
+},
+
+// Delete a ticket
+deleteTicket: async (ticketId) => {
+  try {
+    const response = await axios.delete(
+      `${baseurl}/issues/tickets/${ticketId}`
+    );
+    return {
+      status: response.status,
+      data: response.data,
+      message: 'Ticket deleted successfully'
+    };
+  } catch (error) {
+    return handleError(error, "Failed to delete ticket");
+  }
+},
 /* =====================  COMMON ERROR HANDLER ===================== */
-
-
-
 };
 const handleError = (error, defaultMessage) => {
   console.error("API Error:", error);

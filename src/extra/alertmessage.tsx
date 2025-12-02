@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Modal } from "react-native";
+import { pallette } from "../utils/pallette";
 
 interface AlertMessageProps {
   message: string;
@@ -38,7 +39,7 @@ const AlertMessage = ({ message, onClose, showConfirm = false }: AlertMessagePro
                   <Text style={styles.buttonText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
-                  style={[styles.button, { backgroundColor: "red" }]}
+                  style={[styles.button, { backgroundColor:  pallette.primary }]}
                   onPress={() => handleClose(true)}
                 >
                   <Text style={styles.buttonText}>OK</Text>
@@ -46,7 +47,7 @@ const AlertMessage = ({ message, onClose, showConfirm = false }: AlertMessagePro
               </>
             ) : (
               <TouchableOpacity
-                style={[styles.button, { backgroundColor: "red" }]}
+                style={[styles.button, { backgroundColor: pallette.primary }]}
                 onPress={() => handleClose(true)}
               >
                 <Text style={styles.buttonText}>OK</Text>
