@@ -7,11 +7,6 @@ import Header from '../../components/header-with-skip';
 import ChargingStatus from './charging-status';
 import StationsService from '../../axios/Apis';
 import { useCharging } from '../../contexts/ChargingContext';
-import { Home } from '../home';
-
-// ===================================================================
-// INTERFACES
-// ===================================================================
 
 interface LiveChargingData {
   power: number;
@@ -24,10 +19,8 @@ interface LiveChargingData {
   totalUnits: number;
   speed: number;
   transactionId?: string;
-  status: ChargingStatusType;
+  status: string;
 }
-
-type ChargingStatusType = 'Charging' | 'Completed' | 'Stopped' | 'Finishing' | 'Error';
 
 interface RouteParams {
   station?: any;
@@ -35,10 +28,6 @@ interface RouteParams {
   transactionId?: string;
   charger?: any;
 }
-
-// ===================================================================
-// MAIN COMPONENT
-// ===================================================================
 
 const Charging = () => {
   const route = useRoute();
@@ -59,51 +48,68 @@ const Charging = () => {
     totalUnits: 0,
     speed: 0,
     transactionId: transactionId,
-    status: 'Charging',
+    status: 'Charging', // Default status until API responds
   });
 
   const [isLoading, setIsLoading] = useState(false);
   const pollingIntervalRef = useRef<NodeJS.Timeout>();
-  const isInitializingRef = useRef(false);
 
   /**
    * Initialize charging session when component mounts
    */
   useEffect(() => {
     const initializeSession = async () => {
-      // Prevent multiple initializations
-      if (isInitializingRef.current || contextLoading) return;
+      // Don't initialize if we already have a session
+      if (chargingSession || !station || !connector) return;
       
-      if (station && connector && !chargingSession) {
-        isInitializingRef.current = true;
+      try {
+        console.log("🚀 Initializing new charging session from params...");
         
-        try {
-          const chargingData = {
-            stationName: charger?.name || station?.siteName || station?.name || "Charging Station",
-            address: station?.address || "Station Address",
-            station: station,
-            connector: connector,
-            charger: charger,
-            transactionId: transactionId,
-          };
-          
-          await startCharging(chargingData);
-        } catch (error) {
-          console.error('Failed to start charging session:', error);
-          Alert.alert('Error', 'Failed to start charging session');
-        } finally {
-          isInitializingRef.current = false;
-        }
+        // Create connector object WITHOUT status from params
+        // We'll get the real status from meter values API
+        const connectorWithoutStatus = {
+          portId: connector.portId,
+          slot: connector.slot,
+          connectorId: connector.connectorId,
+          connectorType: connector.connectorType,
+          capacity: connector.capacity,
+          currentType: connector.currentType,
+          price: connector.price,
+          // Do NOT include status field
+        };
+        
+        await startCharging({
+          station: {
+            id: station.id || station.SiteId,
+            name: station.name || station.siteName,
+            address: station.address || station.siteAddress
+          },
+          charger: {
+            id: charger?.id,
+            name: charger?.name,
+            stationId: charger?.stationId || station.id || station.SiteId
+          },
+          connector: connectorWithoutStatus,
+          transactionId: transactionId
+        });
+        
+        console.log("✅ Charging session initialized");
+      } catch (error) {
+        console.error('Failed to start charging session:', error);
+        Alert.alert('Error', 'Failed to start charging session');
       }
     };
 
-    initializeSession();
+    if (!contextLoading) {
+      initializeSession();
+    }
   }, [station, connector, chargingSession, transactionId, startCharging, charger, contextLoading]);
 
   /**
-   * Fetches real-time charging data from API
+   * Fetches real-time charging data from API - ONLY SOURCE OF STATUS
    */
   const fetchChargingData = useCallback(async () => {
+    // Use transactionId from params first, then from context
     const currentTransactionId = transactionId || chargingSession?.transactionId;
     
     if (!currentTransactionId) {
@@ -117,10 +123,14 @@ const Charging = () => {
       
       if (response.data) {
         const apiData = response.data;
+        
+        // ✅ ONLY use status from API response
+        const apiStatus = apiData.status || 'Charging';
+        
         const updatedData: LiveChargingData = {
           power: apiData.energyDelivered || apiData.currentPower || 0,
           percentage: apiData.soc || 0,
-          chargingTime: apiData.durationFormatted|| apiData.duration || '00:00:00',
+          chargingTime: apiData.durationFormatted || apiData.duration || '00:00:00',
           totalTime: apiData.durationFormatted || '00:00:00',
           cost: apiData.currentPrice || apiData.currentCost || '0.00',
           totalCost: apiData.currentPrice || '0.00',
@@ -128,13 +138,13 @@ const Charging = () => {
           totalUnits: apiData.energyDelivered || 0,
           speed: apiData.power || apiData.chargingRate || 0,
           transactionId: apiData.transactionId || currentTransactionId,
-          status: (apiData.status as ChargingStatusType) || 'Charging',
+          status: apiStatus, // 👈 ONLY SOURCE OF TRUTH
         };
 
         setLiveChargingData(updatedData);
 
-        // Auto-stop if charging is completed
-        if (updatedData.status === 'Completed' || updatedData.status === 'Stopped'||updatedData.status === 'Finishing' ) {
+        // Auto-stop if charging is completed (based on API status)
+        if (apiStatus === 'Completed' || apiStatus === 'Stopped' || apiStatus === 'Finishing') {
           if (pollingIntervalRef.current) {
             clearInterval(pollingIntervalRef.current);
           }
@@ -142,7 +152,6 @@ const Charging = () => {
       }
     } catch (error) {
       console.error('Error fetching charging data:', error);
-      // Don't show alert for background polling errors
     } finally {
       setIsLoading(false);
     }
@@ -152,8 +161,7 @@ const Charging = () => {
    * Sets up polling interval for live charging data updates
    */
   useEffect(() => {
-    if (!chargingSession) {
-      // Clean up polling if no session exists
+    if (!chargingSession?.transactionId && !transactionId) {
       if (pollingIntervalRef.current) {
         clearInterval(pollingIntervalRef.current);
       }
@@ -166,20 +174,19 @@ const Charging = () => {
     // Set up polling every 30 seconds
     pollingIntervalRef.current = setInterval(fetchChargingData, 30000);
 
-    // Cleanup interval on component unmount or session change
+    // Cleanup
     return () => {
       if (pollingIntervalRef.current) {
         clearInterval(pollingIntervalRef.current);
       }
     };
-  }, [fetchChargingData, chargingSession]);
+  }, [fetchChargingData, chargingSession, transactionId]);
 
   /**
    * Stops the active charging session
    */
   const handleStopCharging = useCallback(async () => {
     try {
-      // Clear polling interval first
       if (pollingIntervalRef.current) {
         clearInterval(pollingIntervalRef.current);
       }
@@ -190,13 +197,12 @@ const Charging = () => {
       console.error('Error stopping charging:', error);
       Alert.alert('Error', 'Failed to stop charging session');
     }
-  }, [stopCharging, navigation]);
+  }, [stopCharging]);
 
   /**
    * Callback when charging session starts
    */
   const handleChargingStarted = useCallback((chargingData: any) => {
-    // Analytics or additional startup logic
     console.log('Charging started:', chargingData);
   }, []);
 
@@ -204,24 +210,27 @@ const Charging = () => {
    * Callback when charging session stops
    */
   const handleChargingStopped = useCallback(() => {
-    // Analytics or cleanup logic
     console.log('Charging stopped');
   }, []);
 
   // Show loading while context is loading
   if (contextLoading) {
-    return null; // Or a loading component
+    return null;
   }
 
-  // Redirect to home if no charging data is available
-  // if (!chargingSession && (!station || !connector)) {
-  //   return <Home/>;
-  // }
-
   // Use data from context (persisted session) or navigation params (new session)
-  const currentStation = chargingSession?.station || station;
+  const currentStation = chargingSession ? {
+    id: chargingSession.SiteId,
+    name: chargingSession.stationName,
+    address: chargingSession.siteAddress
+  } : station;
+
+  const currentCharger = chargingSession ? {
+    name: chargingSession.stationName,
+    stationId: chargingSession.stationId 
+  } : charger;
+  
   const currentConnector = chargingSession?.connector || connector;
-  const currentCharger = chargingSession?.charger || charger;
 
   return (
     <RootScroll>
@@ -252,8 +261,8 @@ const Charging = () => {
         onChargingStarted={handleChargingStarted}
         onChargingStopped={handleChargingStopped}
         isLoading={isLoading}
-        status={liveChargingData.status}
-        onRefreshData={fetchChargingData} 
+        status={liveChargingData.status} // 👈 Pass the status from API
+        onRefreshData={fetchChargingData}
       />
     </RootScroll>
   );

@@ -169,8 +169,11 @@ const getCurrentISTISO = (): string => {
   const fetchPortAvailability = async (portId: string) => {
     try {
       setIsLoading(true);
-      const response = await StationsService.portavaliablity(portId);
-
+     
+ const response = button === "pay & charge" 
+    ? await StationsService.portavaliablity(portId)
+    : await StationsService.portavaliablity(portId, payload.startDate.slice(0, -1));
+        console.log(response.data);
       if (response.data && response.data.portId) {
         const availabilityData = {
           portId: response.data.portId,
@@ -187,15 +190,15 @@ const getCurrentISTISO = (): string => {
 
         setPortAvailability(availabilityData);
         
-        const availableMinutes = availabilityData.durationMinutes || availabilityData.durationHours * 60 || 480;
+        const availableMinutes =  availabilityData.durationHours * 60 + availabilityData.durationMinutes || 480;
         setMaxAvailableTime(Math.min(availableMinutes, 480));
         
         return availabilityData;
       } else {
-        return null;
+        return console.log("soory");;
       }
     } catch (error) {
-      return null;
+      return console.log(error);;
     } finally {
       setIsLoading(false);
     }
@@ -551,7 +554,7 @@ console.log(updatedPayload),console.log(response.data)
         setShowSuccessPopup(true);
         showAlert("Your reservation has been confirmed successfully");
       } else {
-        showAlert(response.data?.message || "Failed to make reservation. Please try again.");
+        showAlert(response.message || "Failed to make reservation. Please try again.");
       }
 
     } catch (error) {
@@ -573,7 +576,6 @@ console.log(updatedPayload),console.log(response.data)
    
     setIsLoading(true);
 
-    try {
       if (!station?.chargers?.[0]?.stationId || !connector?.slot) {
         showAlert("Station or connector information missing");
         setIsLoading(false);
@@ -600,19 +602,11 @@ const currentLocalTime = new Date();
         startDate: startTime.toISOString(),
        endDate: endTime.toISOString(),
       };
-
-      console.log( updatedPayload )
-      const response = await StationsService.occprequests(updatedPayload);
-      console.log(response);
-      if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
-        showAlert("Charging session started successfully");
-        console.log(response.data);
-        setTimeout(() => {
-          nav(navigation, strings.charging, { 
+       navigation.navigate(strings.connectcharger, { 
             station, 
             connector,
-            charger,
-            transactionId: response.data?.transactionId,
+            charger,    
+            updatedPayload,
             chargingDetails: {
               actualTime: actualTime,
               actualAmount: actualAmount,
@@ -622,17 +616,9 @@ const currentLocalTime = new Date();
               endTime: endTime.toISOString()
             }
           });
-        }, 1000);
-      }
-      //  else {
-      //   showAlert(response.data?.message || "Failed to start charging session");
-      // }
+      
 
-    } catch (error: any) {
-      showAlert(error || "Network error. Please check your connection and try again.");
-    } finally {
       setIsLoading(false);
-    }
   };
 
   /**

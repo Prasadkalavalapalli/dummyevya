@@ -16,6 +16,7 @@ import StationsService from "../../axios/Apis";
 import AlertMessage from "../../extra/alertmessage";
 import ErrorMessage from "../../extra/errormessages";
 import { bold, medium, regular, semibold } from "../../utils/fonts";
+import strings from "../../utils/strings";
 
 // Types
 interface Port {
@@ -344,48 +345,50 @@ const BookingDetailsComponent: React.FC = () => {
   /**
    * Handles start charging process
    */
-  const handleStartCharging = async (): Promise<void> => {
-    if (!bookingData || !stationData) return;
+ const handleStartCharging = async (): Promise<void> => {
+  if (!bookingData || !stationData) return;
 
-    try {
-      setIsStartingCharge(true);
-      setAlertMessage("");
+  try {
+    setIsStartingCharge(true);
+    setAlertMessage("");
 
-      const startChargingPayload = {
-        stationId: bookingData.stationId,
-        portId: bookingData.portId,
-        connectorId: bookingData.connectorId,
-        reservationId: bookingData.reservationId, 
-        startDate: new Date(bookingData.startTime!),
-        endDate: new Date(bookingData.endTime!),
-        requestType: "RemoteStart",
-        idTag: user.mobileNumber,
-        userId: bookingData.userId,
-      };
+    const startChargingPayload = {
+      stationId: bookingData.stationId,
+      portId: bookingData.portId,
+      connectorId: bookingData.connectorId,
+      reservationId: bookingData.reservationId, 
+      startDate: new Date(bookingData.startTime!),
+      endDate: new Date(bookingData.endTime!),
+      requestType: "RemoteStart",
+      idTag: user.mobileNumber,
+      userId: bookingData.userId,
+    };
 
-      const response = await StationsService.occprequests(startChargingPayload);
+    // const response = await StationsService.occprequests(startChargingPayload);
+    
+    // if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
+    //   setAlertMessage("Charging started successfully!");
+    //   setBookingData(prev => prev ? { ...prev, status: "Charging" } : null);
       
-      if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
-        setAlertMessage("Charging started successfully!");
-        setBookingData(prev => prev ? { ...prev, status: "Charging" } : null);
-        
-        // Navigate to Charging screen
-        navigation.navigate("Charging", { 
-          station: stationData.site, 
-          connector: stationData.bookedPort,
-          charger: stationData.charger,
-          transactionId: response.data?.transactionId,
-        });
-      } else {
-        setAlertMessage(response.data?.message || "Failed to start charging. Please try again.");
-      }
-    } catch (error) {
-      console.error('Start Charging Error:', error);
-      setAlertMessage("Something went wrong. Please try again.");
-    } finally {
-      setIsStartingCharge(false);
-    }
-  };
+      // Navigate to Charging screen
+      navigation.navigate(strings.connectcharger, { 
+        station: stationData.site, 
+        connector: stationData.bookedPort,
+        charger: stationData.charger,
+        updatedPayload: startChargingPayload,
+        // transactionId: undefined, // Add undefined since response is commented
+      });
+    // } else {
+    //   setAlertMessage(response.data?.message || "Failed to start charging. Please try again.");
+    // }
+    // Remove this duplicate line: setIsStartingCharge(true);
+  } catch (error) {
+    console.error('Start Charging Error:', error);
+    setAlertMessage("Something went wrong. Please try again.");
+  } finally {
+    setIsStartingCharge(false);
+  }
+};
 
   /**
    * Opens navigation to site location

@@ -281,40 +281,13 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   const { contextState } = useAppContext();
   const { userId } = contextState;
 
-  // Define checkIfStationIsFavorite function BEFORE useEffect
-  const checkIfStationIsFavorite = async (stationId: string) => {
-    if (!userId || !stationId) return;
-    
-    setLoadingFavStatus(true);
-    try {
-      const response = await StationsService.getFavoriteStations(userId);
-      
-      if (response.success) {
-        if (Array.isArray(response.data)) {
-          // Check if current station exists in favorites
-          const exists = response.data.some(fav => 
-            fav.stationId.toString() === stationId.toString()
-          );
-          setIsStationFavorite(exists);
-        } else if (response.data?.message) {
-          // Handle "No favorite stations" message
-          if (response.data.message.includes('No favourite stations')) {
-            setIsStationFavorite(false);
-          }
-        }
-      }
-    } catch (error) {
-      console.error('Error checking favorite status:', error);
-    } finally {
-      setLoadingFavStatus(false);
-    }
-  };
+ 
 
   const fetchPortAvailability = async (portId: string) => {
     try {
       setIsLoading(true);
       const response = await StationsService.portavaliablity(portId);
-
+console.log(response.data);
       if (response.data && response.data.portId) {
         const availabilityData = {
           portId: response.data.portId,
@@ -338,7 +311,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
       }
       return null;
     } catch (error) {
-      return null;
+      console.error('Error checking availabilty:', error);
     } finally {
       setIsLoading(false);
     }
@@ -385,129 +358,6 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     };
   };
 
-  const handleAddToFavorites = async (stationData: any) => {
-    if (!userId) {
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'User ID not available',
-       position: 'top',
-        visibilityTime: 3000,
-      });
-      return;
-    }
-    
-    if (!stationData?.id) {
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'Station data not available',
-        position: 'top',
-        visibilityTime: 3000,
-      });
-      return;
-    }
-    
-    try {
-      console.log(stationData);
-      console.log(stationData.id)
-      const response = await StationsService.addFavoriteStation(userId, stationData.id);
-      console.log(response);
-      if (response.success) {
-        if (response.data?.message) {
-          if (response.data.message.includes('already exists')) {
-            Toast.show({
-              type: 'info',
-              text1: 'Info',
-              text2: 'This station is already in your favorites',
-             position: 'top',
-              visibilityTime: 3000,
-            });
-          } else if (response.data.message.includes('added')) {
-            Toast.show({
-              type: 'success',
-              text1: 'Success',
-              text2: 'Station added to favorites!',
-              position: 'top',
-              visibilityTime: 3000,
-            });
-            setIsStationFavorite(true);
-          } else if (response.data.message.includes('Station not found')) {
-            Toast.show({
-              type: 'error',
-              text1: 'Error',
-              text2: 'Station not found',
-              position: 'top',
-              visibilityTime: 3000,
-            });
-          }
-        }
-      } else {
-        throw new Error(response.data?.message || 'Failed to add to favorites');
-      }
-    } catch (error: any) {
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: error.message || 'Failed to add to favorites',
-       position: 'top',
-        visibilityTime: 4000,
-      });
-    }
-  };
-
-  const handleRemoveFavorite = async (stationData: any) => {
-    if (!userId) {
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'User ID not available',
-        position: 'top',
-        visibilityTime: 3000,
-      });
-      return;
-    }
-    
-    if (!stationData?.id) {
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: 'Station data not available',
-        position: 'top',
-        visibilityTime: 3000,
-      });
-      return;
-    }
-    
-    try {
-      const response = await StationsService.deleteFavoriteStation(userId, stationData.id);
-      
-      if (response.success) {
-        if (response.data?.message) {
-          if (response.data.message.includes('Deleted successfully')) {
-            Toast.show({
-              type: 'success',
-              text1: 'Removed',
-              text2: 'Station removed from favorites',
-             position: 'top',
-              visibilityTime: 3000,
-            });
-            setIsStationFavorite(false);
-          }
-        }
-      } else {
-        throw new Error(response.data?.message || 'Failed to remove from favorites');
-      }
-    } catch (error: any) {
-      Toast.show({
-        type: 'error',
-        text1: 'Error',
-        text2: error.message || 'Failed to remove from favorites',
-       position: 'top',
-        visibilityTime: 4000,
-      });
-    }
-  };
 
   useEffect(() => {
     if (route.params?.station && !station) {
@@ -574,6 +424,142 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     Share.share(shareOptions);
   };
 
+  
+   // Define checkIfStationIsFavorite function BEFORE useEffect
+  const checkIfStationIsFavorite = async (stationId: string) => {
+    if (!userId || !stationId) return;
+    
+    setLoadingFavStatus(true);
+    try {
+      const response = await StationsService.getFavoriteStations(userId);
+      console.log(response)
+      if (response.success) {
+        if (Array.isArray(response.data)) {
+          // Check if current station exists in favorites
+          const exists = response.data.some(fav => 
+            fav.siteId === stationId
+          );
+          setIsStationFavorite(exists);
+        } else if (response.data?.message) {
+          // Handle "No favorite stations" message
+          if (response.data.message.includes('No favourite stations')) {
+            setIsStationFavorite(false);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error checking favorite status:', error);
+    } finally {
+      setLoadingFavStatus(false);
+    }
+  };
+
+  const handleAddToFavorites = async (stationData: any) => {
+    if (!userId) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'User ID not available',
+       position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    if (!stationData?.id) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'Station data not available',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    try {
+      console.log(stationData);
+      console.log(stationData?.id)
+      console.log(userId)
+      const response = await StationsService.addFavoriteStation(userId, {siteId:stationData?.id});
+      console.log(response);
+      if (response.success==201) {
+        
+            Toast.show({
+              type: 'success',
+              text1: 'Success',
+              text2: 'Station added to favorites!',
+              position: 'top',
+              visibilityTime: 3000,
+            });
+            setIsStationFavorite(true);
+           } else {
+        throw new Error(response.message || 'Failed to add to favorites ');
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message || 'Failed to add to favorites',
+       position: 'top',
+        visibilityTime: 4000,
+      });
+    }
+  };
+
+  const handleRemoveFavorite = async (stationData: any) => {
+    if (!userId) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'User ID not available',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    if (!stationData?.id) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: 'Station data not available',
+        position: 'top',
+        visibilityTime: 3000,
+      });
+      return;
+    }
+    
+    try {
+      const response = await StationsService.deleteFavoriteStation(userId);
+      console.log(response);
+      if (response.success) {
+        if (response.data?.message) {
+          if (response.data.message.includes('Deleted successfully')) {
+            Toast.show({
+              type: 'success',
+              text1: 'Removed',
+              text2: 'Station removed from favorites',
+             position: 'top',
+              visibilityTime: 3000,
+            });
+            setIsStationFavorite(false);
+          }
+        }
+      } else {
+        throw new Error(response.message || 'Failed to remove from favorites');
+      }
+    } catch (error: any) {
+      Toast.show({
+        type: 'error',
+        text1: 'Error',
+        text2: error.message || 'Failed to remove from favorites',
+       position: 'top',
+        visibilityTime: 4000,
+      });
+    }
+  };
+
   if (!station) {
     return (
       <View style={styles.loadingContainer}>
@@ -602,7 +588,9 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
     (connectorAvailability[selectedConnector.portId]?.status === "Available" || 
      connectorAvailability[selectedConnector.portId]?.status === "Reserved" || 
      connectorAvailability[selectedConnector.portId]?.status === "Charging");
- 
+     console.log(selectedConnector);
+ console.log(isConnectorAvailableForBooking)
+ console.log(isConnectorAvailableForConnect)
   return (
     <View style={styles.container}>
       <Header
@@ -733,6 +721,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
                 styles.actionButton, 
                 styles.bookButton, 
                 !isConnectorAvailableForBooking && styles.disabledButton
+                
               ]}
               onPress={() => isConnectorAvailableForBooking && navigation.navigate("Book Charger", { 
                 station: transformedStation, 
@@ -757,10 +746,11 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
               ]}
               onPress={() => {
                 if (isConnectorAvailableForConnect) {
-                  navigation.navigate("Connect Charger", { 
+                  navigation.navigate(strings.checkin, { 
                     station: transformedStation, 
                     connector: selectedConnector,
                     Charger: selectedCharger,
+                    button:'pay & charge',
                   });
                 }
               }}
@@ -794,7 +784,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
                 styles.actionButton, 
                 styles.connectButton
               ]}
-              onPress={() => navigation.navigate(strings.feedbackcheckin)}
+              onPress={() => {navigation.navigate(strings.feedbackcheckin)}}
             >
               <Text style={styles.connectButtonText}>
                 Check In

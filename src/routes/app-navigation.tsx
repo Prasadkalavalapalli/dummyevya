@@ -49,7 +49,7 @@ const Stack = createNativeStackNavigator();
 const HomeNav = () => {
   const {chargingSession} = useCharging();
   return (
-    <Stack.Navigator screenOptions={{headerShown: false}} initialRouteName={chargingSession ? 'Charging' : 'Home'}>  
+    <Stack.Navigator screenOptions={{headerShown: false}} >  
       <Stack.Screen name={strings.home} component={Home} />
       <Stack.Screen name={strings.franchises} component={MyFranchises} />
       <Stack.Screen name={strings.account} component={Account} />

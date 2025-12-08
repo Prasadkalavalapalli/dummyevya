@@ -785,10 +785,28 @@ addVehicle: async (vehicleData) => {
   }
 },
 // port avaliability
-  portavaliablity: async (portId) => {
+  portavaliablity: async (portId,time) => {
   try {
+    if(!time){
     const response = await axios.get(`${API_URL}/${portId}/status-details`);
+     return response;
+    }
+    else
+    {
+      const response = await axios.get(`${API_URL}/${portId}/status-details?calculationTime=${time}`);
+       return response;
+    }
    
+
+  } catch (error) {
+    return handleError(error, "Failed to fetch reservation details");
+  }
+},
+// port avaliability
+  portstatus: async (portId) => {
+  try {
+    const response = await axios.get(`${API_URL}/status/${portId}`);
+   console.log("status",response.data);
     return response;
 
   } catch (error) {
@@ -816,11 +834,11 @@ calculateCharging: async (portCapacity, pricePerUnit, requestBody) => {
   }
 },
 
-addFavoriteStation: async (userId, stationId) => {
+addFavoriteStation: async (userId, siteId) => {
     try {
       const response = await axios.post(
-        `${API_URL}/addFavStation/${userId}`,
-        { stationId });
+        `${baseurl}/site/addFavSite/${userId}`,
+        siteId);  
       return {
         success: response.status,
         data: response.data,
@@ -835,7 +853,7 @@ addFavoriteStation: async (userId, stationId) => {
   getFavoriteStations: async (userId) => {
     try {
       const response = await axios.get(
-        `${API_URL}/getFavStation/user/${userId}`,
+        `${baseurl}/site/getFavSite/user/${userId}`,
       );
      return {
         success: response.status,
@@ -851,10 +869,7 @@ addFavoriteStation: async (userId, stationId) => {
   deleteFavoriteStation: async (userId, stationId) => {
     try {
       const response = await axios.delete(
-        `${API_URL}/deleteFavStation/${userId}`,
-        {
-          data: { stationId },
-        }
+        `${baseurl}/site/deleteFavSite/${userId}`,
       );
      return {
         success: response.status,
@@ -882,10 +897,10 @@ addFavoriteStation: async (userId, stationId) => {
     }
   },
   // Fetch all tickets
-getTickets: async () => {
+getTickets: async (UserId) => {
   try {
     const response = await axios.get(
-      `${baseurl}/issues/tickets`
+      `${baseurl}/issues/tickets/user/${UserId}`
     );
     return {
       status: response.status,
@@ -929,6 +944,22 @@ deleteTicket: async (ticketId) => {
     return handleError(error, "Failed to delete ticket");
   }
 },
+// get the sitedetails based on the site id
+siteDetailsbyId: async (siteId) => {
+  try {
+    const response = await axios.get(
+      `${baseurl}/site/siteDetails/${siteId}`
+    );
+    return {
+      status: response.status,
+      data: response.data,
+      message: 'site details get successfully'
+    };
+  } catch (error) {
+    return handleError(error, "Failed to delete ticket");
+  }
+},
+
 /* =====================  COMMON ERROR HANDLER ===================== */
 };
 const handleError = (error, defaultMessage) => {

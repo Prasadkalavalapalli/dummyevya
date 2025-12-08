@@ -1,3 +1,4 @@
+// charging-status.tsx
 import React, { useState, useEffect, useCallback, memo } from "react";
 import { 
   View, 
@@ -6,14 +7,11 @@ import {
   TouchableOpacity, 
   Image, 
   ActivityIndicator,
-  Animated,
-  RefreshControl
+  Animated
 } from "react-native";
 import Icon from "react-native-vector-icons/MaterialIcons";
 import Svg, { Circle } from "react-native-svg";
 import { useNavigation } from "@react-navigation/native";
-import { useSelector } from "react-redux";
-import { h, w } from "../../constants/dimensions";
 import { pallette } from "../../utils/pallette";
 import { regular, medium, semibold, bold } from "../../utils/fonts";
 import strings from "../../utils/strings";
@@ -22,7 +20,6 @@ import StationsService from "../../axios/Apis";
 import ErrorMessage from "../../extra/errormessages";
 import { useCharging } from "../../contexts/ChargingContext";
 import SessionModel from "../ChargingScreen/SessionModel";
-import Charging from "./charging-screen";
 import Toast from "react-native-toast-message";
 
 // ===================================================================
@@ -49,15 +46,15 @@ interface ChargingStatusProps {
   speed: number;
   vehicleName: string;
   vehicleNumber: string;
-  onStopCharging: () => void;
+  onStopCharging: () => Promise<void>;
   station: any;
   connector: any;
   charger: any;
   onChargingStarted: (chargingData: ChargingData) => void;
   onChargingStopped: () => void;
   isLoading?: boolean;
-  status: 'Charging' | 'Completed' | 'Stopped' | 'Finishing' | 'Error' | 'Available';
-  onRefreshData?: () => Promise<void>; 
+  status: string;
+  onRefreshData?: () => Promise<void>;
 }
 
 interface SessionData {
@@ -73,24 +70,11 @@ interface SessionData {
   units: number;
 }
 
-interface Station {
-  siteName?: string;
-  name?: string;
-  address?: string;
-  managerName?: string;
-  stationId?: string;
-}
-
 interface Connector {
   portId?: string;
   slot?: string;
   connectorId?: string;
   connectorType?: string;
-}
-
-interface Charger {
-  name?: string;
-  stationId?: string;
 }
 
 // ===================================================================
@@ -106,7 +90,11 @@ const DEFAULT_VALUES = {
   UNITS: "0.00",
 } as const;
 
-const STATUS_CONFIG = {
+const STATUS_CONFIG: Record<string, {
+  color: string;
+  text: string;
+  showStopButton: boolean;
+}> = {
   Charging: {
     color: pallette.primary,
     text: 'Charging',
@@ -176,7 +164,7 @@ const getEndTime = (): string => {
 const validateChargingParameters = (
   userId: string | undefined, 
   connector: Connector | null, 
-  charger: Charger | null
+  charger: any | null
 ): string | null => {
   if (!userId) return "User ID missing";
   if (!connector?.portId) return "Port information missing";
@@ -202,7 +190,7 @@ interface CircularProgressProps {
   strokeWidth: number;
   percentage: number;
   power: number;
-  status: 'Charging' | 'Completed' | 'Stopped' | 'Finishing' | 'Error' | 'Available';
+  status: string;
 }
 
 const CircularProgress = memo<CircularProgressProps>(({ 
@@ -219,7 +207,7 @@ const CircularProgress = memo<CircularProgressProps>(({
   const pulseAnim = React.useRef(new Animated.Value(1)).current;
 
   const getStatusConfig = (statusKey: string) => {
-    return STATUS_CONFIG[statusKey as keyof typeof STATUS_CONFIG] || STATUS_CONFIG.Default;
+    return STATUS_CONFIG[statusKey] || STATUS_CONFIG.Default;
   };
 
   const statusConfig = getStatusConfig(status);
@@ -280,7 +268,7 @@ const CircularProgress = memo<CircularProgressProps>(({
           strokeWidth={strokeWidth} 
           fill="none" 
         />
-                <Circle
+        <Circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
@@ -333,43 +321,47 @@ const DetailBox = memo<DetailBoxProps>(({ label, value, testID, isLoading = fals
 DetailBox.displayName = 'DetailBox';
 
 interface StationInfoProps {
-  station: Station | null;
+  stationName?: string;
+  siteAddress?: string;
   connector: Connector | null;
-  charger: Charger | null;
-   onRefresh?: () => void; // ADD THIS
-  isLoading?: boolean; // ADD THIS
+  onRefresh?: () => void;
+  isLoading?: boolean;
 }
 
-const StationInfo = memo<StationInfoProps>(({ station, connector, charger ,onRefresh, // ADD THIS
-  isLoading = false // ADD THIS
+const StationInfo = memo<StationInfoProps>(({ 
+  stationName, 
+  siteAddress, 
+  connector, 
+  onRefresh, 
+  isLoading = false 
 }) => (
   <View style={styles.stationContainer}>
     <View style={styles.stationInfo}>
       <Text style={styles.stationName} numberOfLines={1}>
-        {charger?.name || station?.siteName || station?.name || "Charging Station"}
+        {stationName || "Charging Station"}
       </Text>
       <Text style={styles.stationAddress} numberOfLines={2}>
-        {station?.address || "Station Address"}
+        {siteAddress || "Station Address"}
       </Text>
       <Text style={styles.connectorInfo}>
-        Connector {connector?.slot || connector?.connectorId} • {connector?.connectorType || "Type not specified"}
+        Connector {connector?.slot || connector?.connectorId || 'N/A'} • {connector?.connectorType || "Type not specified"}
       </Text>
     </View>
-    <View>
- {/* ADD THE RELOAD BUTTON */}
-    <TouchableOpacity 
-      style={styles.reloadButton}
-      onPress={onRefresh}
-      disabled={isLoading}
-    >
-      {isLoading ? (
-        <ActivityIndicator size="small" color={pallette.primary} />
-      ) : (
-        <Icon name='refresh' size={24} color={pallette.primary} />
-      )}
-    </TouchableOpacity>
-</View>
-  
+    {onRefresh && (
+      <View>
+        <TouchableOpacity 
+          style={styles.reloadButton}
+          onPress={onRefresh}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <ActivityIndicator size="small" color={pallette.primary} />
+          ) : (
+            <Icon name='refresh' size={24} color={pallette.primary} />
+          )}
+        </TouchableOpacity>
+      </View>
+    )}
   </View>
 ));
 
@@ -406,7 +398,9 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   const [alertMessage, setAlertMessage] = useState("");
   const [isStopping, setIsStopping] = useState(false);
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
-   const [reloading, setReloading] = useState(false);
+  const [reloading, setReloading] = useState(false);
+  
+  console.log(charger);
   const { userId } = useAppContext().contextState;
   const { startCharging, stopCharging, chargingSession } = useCharging();
   const navigation = useNavigation();
@@ -415,20 +409,19 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   const autoStopHandledRef = React.useRef(false);
   const isInitializingRef = React.useRef(false);
 
-  const progressSize = h * 0.25;
-  const progressStrokeWidth = w * 0.03;
+  const progressSize = 200; // Fixed size or calculate based on screen
+  const progressStrokeWidth = 8;
+  
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.Default;
 
-   const handleRefreshData = useCallback(async () => {
+  const handleRefreshData = useCallback(async () => {
     if (reloading || !onRefreshData) return;
     
     setReloading(true);
     
     try {
-      // Call the function passed from parent
       await onRefreshData();
       
-      // Show success toast
       Toast.show({
         type: 'success',
         text1: 'Success',
@@ -438,7 +431,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
       });
       
     } catch (error) {
-      // Handle error
       Toast.show({
         type: 'error',
         text1: 'Error',
@@ -450,6 +442,7 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
       setReloading(false);
     }
   }, [reloading, onRefreshData]);
+
   useEffect(() => {
     const initializeSession = async () => {
       if (isInitializingRef.current || chargingSession || status !== 'Charging') {
@@ -461,19 +454,24 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         
         try {
           const chargingData = {
-            stationName: charger?.name || station?.siteName || "Charging Station",
-            address: station?.address || "Station Address",
-            station: station,
-            connector: connector,
-            charger: charger,
-            bookingId: generateBookingId(),
+            station: {
+              id: station.id || station.SiteId,
+              name: station.name || station.siteName,
+              address: station.address || station.siteAddress
+            },
+            charger: {
+              id: charger?.id,
+              name: charger?.name,
+              stationId: charger?.stationId || station.id
+            },
+            connector: connector
           };
           
           await startCharging(chargingData);
           
           onChargingStarted({
-            stationName: chargingData.stationName,
-            address: chargingData.address,
+            stationName: chargingData.station.name,
+            address: chargingData.station.address,
             date: "Today",
             timeSlot: `${formatTime()} - ${getEndTime()}`,
             isCharging: true,
@@ -492,23 +490,20 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
 
   useEffect(() => {
     const handleAutoStop = async () => {
-      if (chargingSession && (status === 'Completed' || status === 'Available' || status === 'Finishing' || status === 'Stopped') && !autoStopHandledRef.current) {
+      if (chargingSession && (status === 'NoData' || status === 'Finishing' || status === 'Stopped'||status === 'Available') && !autoStopHandledRef.current) {
         autoStopHandledRef.current = true;
         
         try {
           await stopCharging();
           
-          if (units >= 0 || parseFloat(cost) >=0) {
-            const currentStation = chargingSession?.station || station;
-            const currentCharger = chargingSession?.charger || charger;
-            
+          if (units >= 0 || parseFloat(cost) >= 0) {
             const finalSessionData: SessionData = {
-              bookingId: chargingSession?.transactionId || generateBookingId(),
+              bookingId: chargingSession.transactionId || generateBookingId(),
               date: formatDate(),
               time: formatTime(),
-              stationName: currentCharger?.name || chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
-              stationAddress: currentStation?.address || chargingSession?.address || DEFAULT_VALUES.STATION_ADDRESS,
-              stationProvider: currentStation?.managerName || DEFAULT_VALUES.STATION_PROVIDER,
+              stationName: chargingSession.stationName || DEFAULT_VALUES.STATION_NAME,
+              stationAddress: chargingSession.siteAddress || DEFAULT_VALUES.STATION_ADDRESS,
+              stationProvider: DEFAULT_VALUES.STATION_PROVIDER,
               chargingCost: cost || DEFAULT_VALUES.COST,
               totalCost: totalCost || DEFAULT_VALUES.COST,
               units: units || Number(DEFAULT_VALUES.UNITS),
@@ -523,7 +518,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
           }
           
           onChargingStopped();
-          onStopCharging?.();
           
         } catch (error) {
           setAlertMessage("Error during auto-stop");
@@ -541,7 +535,7 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     if (status === 'Charging') {
       autoStopHandledRef.current = false;
     }
-  }, [status, stopCharging, onChargingStopped, onStopCharging, chargingSession, station, charger, cost, totalCost, units]);
+  }, [status, stopCharging, onChargingStopped, chargingSession, cost, totalCost, units]);
 
   const handleStopCharging = useCallback(async (): Promise<void> => {
     setAlertMessage('');
@@ -559,16 +553,15 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         return;
       }
 
-      const currentCharger = chargingSession?.charger || charger;
       const payload = {
-        stationId: currentCharger?.stationId,
+        stationId: chargingSession?.stationId,
         portId: connector?.portId,
-        connectorId:  connector?.slot,
+        connectorId: connector?.connectorId|| connector?.slot,
         requestType: "RemoteStop",
       };
         
       const response = await StationsService.occprequests(payload);
-      console.log(connector);
+      
       if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
         setAlertMessage("Stop request sent. Charging will stop shortly.");
         
@@ -577,16 +570,13 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         setSessionData(null);
         setSelectedFeedback(null);
         
-        const currentStation = chargingSession?.station || station;
-        const finalCharger = chargingSession?.charger || charger;
-        
         const finalSessionData: SessionData = {
           bookingId: chargingSession?.transactionId || generateBookingId(),
           date: formatDate(),
           time: formatTime(),
-          stationName: finalCharger?.name || chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
-          stationAddress: currentStation?.address || chargingSession?.address || DEFAULT_VALUES.STATION_ADDRESS,
-          stationProvider: currentStation?.managerName || DEFAULT_VALUES.STATION_PROVIDER,
+          stationName: chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
+          stationAddress: chargingSession?.siteAddress || DEFAULT_VALUES.STATION_ADDRESS,
+          stationProvider: DEFAULT_VALUES.STATION_PROVIDER,
           chargingCost: cost || DEFAULT_VALUES.COST,
           totalCost: totalCost || DEFAULT_VALUES.COST,
           units: units || Number(DEFAULT_VALUES.UNITS),
@@ -595,11 +585,10 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
         
         setSessionData(finalSessionData);
         onChargingStopped();
-        onStopCharging?.();
         setIsModalVisible(true);
         
       } else {
-        const errorMsg = response?.data?.message || "Stop request failed";
+        const errorMsg = response.message || "Stop request failed";
         setAlertMessage(errorMsg);
       }
 
@@ -609,7 +598,7 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
       setIsStopping(false);
       stopAttemptRef.current = false;
     }
-  }, [userId, connector, charger, chargingSession, isStopping, stopCharging, onChargingStopped, onStopCharging, station, cost, totalCost, units]);
+  }, [userId, connector, charger, chargingSession, isStopping, stopCharging, onChargingStopped, cost, totalCost, units]);
 
   const handleModalClose = useCallback(async () => {
     try {
@@ -636,17 +625,14 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     };
   }, []);
 
-  const currentStation = chargingSession?.station || station;
-  const currentConnector = chargingSession?.connector || connector;
-  const currentCharger = chargingSession?.charger || charger;
-
+  // Use charging session data if available, otherwise use props
   const currentSessionData: SessionData = {
     bookingId: chargingSession?.transactionId || generateBookingId(),
     date: formatDate(),
     time: formatTime(),
-    stationName: currentCharger?.name || chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
-    stationAddress: currentStation?.address || chargingSession?.address || DEFAULT_VALUES.STATION_ADDRESS,
-    stationProvider: currentStation?.managerName || DEFAULT_VALUES.STATION_PROVIDER,
+    stationName: chargingSession?.stationName || station?.name || DEFAULT_VALUES.STATION_NAME,
+    stationAddress: chargingSession?.siteAddress || station?.address || DEFAULT_VALUES.STATION_ADDRESS,
+    stationProvider: DEFAULT_VALUES.STATION_PROVIDER,
     chargingCost: cost || DEFAULT_VALUES.COST,
     totalCost: totalCost || DEFAULT_VALUES.COST,
     units: units || Number(DEFAULT_VALUES.UNITS),
@@ -673,11 +659,11 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
       />
 
       <StationInfo 
-        station={currentStation}
-        connector={currentConnector}
-        charger={currentCharger}
-        onRefresh={handleRefreshData} // Pass the function here
-        isLoading={reloading} 
+        stationName={chargingSession?.stationName || station?.name}
+        siteAddress={chargingSession?.siteAddress || station?.address}
+        connector={chargingSession?.connector || connector}
+        onRefresh={handleRefreshData}
+        isLoading={reloading}
       />
 
       <View style={styles.detailsContainer}>
@@ -777,24 +763,11 @@ const styles = StyleSheet.create({
     marginBottom: 24,
     position: 'relative',
   },
-  reloadButton: {
-    padding: 8,
-    borderRadius: 20,
-    backgroundColor: pallette.white,
-    justifyContent: 'center',
-    alignItems: 'center',
-    width: 44,
-    height: 44,
-    marginLeft: 12,
-    borderWidth: 1,
-    borderColor: pallette.primary,
-  },
-  
   chargeIcon: { 
     position: "absolute", 
     top: "20%", 
-    height: h * 0.05, 
-    width: w * 0.07, 
+    height: 40, 
+    width: 40, 
     resizeMode: 'contain',
   },
   powerText: { 
@@ -848,6 +821,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontFamily: medium,
     color: pallette.primary,
+  },
+  reloadButton: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: pallette.white,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: 44,
+    height: 44,
+    marginLeft: 12,
+    borderWidth: 1,
+    borderColor: pallette.primary,
   },
   detailsContainer: { 
     width: "100%", 

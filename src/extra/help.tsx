@@ -17,6 +17,7 @@ import Header from "../components/header-with-skip";
 import Toast from 'react-native-toast-message';
 import AlertMessage from "../extra/alertmessage";
 import StationsService from "../axios/Apis";
+import { useAppContext } from "../contexts/app-context";
 
 interface Note {
   id: number;
@@ -44,12 +45,13 @@ const HelpScreen: React.FC = () => {
   const [popupVisible, setPopupVisible] = useState(false);
   const [alertComponent, setAlertComponent] = useState<React.ReactNode>(null);
   const navigation = useNavigation();
-
+  const { contextState } = useAppContext();
+    const { userId } = contextState;
   // Fetch tickets from backend
   const fetchTickets = async () => {
     try {
       if (!refreshing) setLoading(true);
-      const res = await StationsService.getTickets
+      const res = await StationsService.getTickets(userId)
       console.log("Fetched tickets:", res.data);
       setTickets(res.data || []);
     } catch (error) {
@@ -85,7 +87,6 @@ const HelpScreen: React.FC = () => {
       const res = await StationsService.createTicket(
         ticketData
       );
-
       Toast.show({
         type: 'success',
         text1: 'Ticket Created Successfully',
@@ -311,7 +312,7 @@ const HelpScreen: React.FC = () => {
           addTicket({
             ...ticketData,
             type: "Ticket",
-            userId: 1051,
+            userId: userId,
             status: "Open",
             orgId: 1,
             priority: "High",

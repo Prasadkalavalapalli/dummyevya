@@ -10,10 +10,6 @@ export interface Station {
   id: string;
   name: string;
   address: string;
-  siteName?: string;
-  managerName?: string;
-  siteId?: string;
-  stationId?: string;
 }
 
 export interface Connector {
@@ -34,18 +30,24 @@ export interface Charger {
 export interface ChargingSession {
   isCharging: boolean;
   stationName: string;
-  address: string;
-  station: Station;
+  siteAddress: string;
+  SiteId: string;        // from station.id
+  stationId: string;     // from charger.stationId
   connector: Connector;
-  charger?: Charger;
   transactionId?: string;
   startTime?: string;
-  bookingId?: string;
+}
+
+export interface StartChargingInput {
+  station: Station;
+  charger: Charger;
+  connector: Connector;
+  transactionId?: string;
 }
 
 export interface ChargingContextProps {
   chargingSession: ChargingSession | null;
-  startCharging: (data: Omit<ChargingSession, 'isCharging'>) => Promise<void>;
+  startCharging: (data: StartChargingInput) => Promise<void>;
   stopCharging: () => Promise<void>;
   isLoading: boolean;
 }
@@ -64,53 +66,51 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [chargingSession, setChargingSession] = useState<ChargingSession | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  /**
-   * Load saved charging session from persistent storage when app starts
-   */
+  console.log("chargingSession", chargingSession);
+
+  // LOAD SESSION ------------------------------------------------------
   useEffect(() => {
     const loadSession = async () => {
       try {
         setIsLoading(true);
+
         const saved = await AsyncStorage.getItem('chargingSession');
-        
-        if (saved) {
-          const session: ChargingSession = JSON.parse(saved);
-          
-          // Enhanced session validation
-          const hasValidStation = session.station && (
-            session.station.siteId ||
-            session.station.stationId || 
-            session.station.id ||
-            session.station.name
-          );
-          
-          const hasValidConnector = session.connector && (
-            session.connector.portId ||
-            session.connector.connectorId ||
-            session.connector.id
-          );
-          
-          const isValidSession = session.isCharging && hasValidStation && hasValidConnector;
-          
-          if (isValidSession) {
-            // Check if session is not too old (max 24 hours)
-            const sessionStartTime = session.startTime ? new Date(session.startTime) : new Date();
-            const hoursSinceStart = (Date.now() - sessionStartTime.getTime()) / (1000 * 60 * 60);
-            
-            if (hoursSinceStart < 24) {
-              setChargingSession(session);
-              console.log('✅ Loaded existing charging session');
-            } else {
-              console.log('🗑️ Session expired, clearing...');
-              await AsyncStorage.removeItem('chargingSession');
-            }
-          } else {
-            console.log('🗑️ Invalid session, clearing...');
-            await AsyncStorage.removeItem('chargingSession');
-          }
+        if (!saved) {
+          setIsLoading(false);
+          return;
+        }
+
+        const session: ChargingSession = JSON.parse(saved);
+
+        // Validate minimal fields
+        const isValid =
+          session.isCharging &&
+          session.SiteId &&
+          session.stationId &&
+          session.stationName &&
+          session.siteAddress &&
+          session.connector;
+
+        if (!isValid) {
+          console.log("❌ Invalid session. Clearing.");
+          await AsyncStorage.removeItem('chargingSession');
+          setIsLoading(false);
+          return;
+        }
+
+        // Check 24-hour expiry
+        const start = new Date(session.startTime || "");
+        const hours = (Date.now() - start.getTime()) / (1000 * 60 * 60);
+
+        if (hours >= 24) {
+          console.log("🗑 Session expired.");
+          await AsyncStorage.removeItem('chargingSession');
+        } else {
+          setChargingSession(session);
+          console.log("✅ Session restored");
         }
       } catch (error) {
-        console.error('❌ Error loading charging session:', error);
+        console.error("❌ Error loading session:", error);
         await AsyncStorage.removeItem('chargingSession');
       } finally {
         setIsLoading(false);
@@ -120,85 +120,66 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     loadSession();
   }, []);
 
-  /**
-   * Starts a new charging session and persists it to storage
-   */
-  const startCharging = useCallback(async (data: Omit<ChargingSession, 'isCharging'>): Promise<void> => {
+  // START CHARGING ----------------------------------------------------
+  const startCharging = useCallback(async (data: StartChargingInput): Promise<void> => {
     try {
-      console.log('🚀 Starting charging session...');
-      
-      // Enhanced validation
-      const hasValidStation = data.station && (
-        data.station.siteId ||
-        data.station.stationId || 
-        data.station.id ||
-        data.station.name
-      );
-      
-      const hasValidConnector = data.connector && (
-        data.connector.portId ||
-        data.connector.connectorId ||
-        data.connector.id
-      );
-      
-      if (!hasValidStation || !hasValidConnector) {
-        console.error('❌ Validation failed:', {
-          station: data.station,
-          connector: data.connector
-        });
-        throw new Error('Valid station and connector are required to start charging');
-      }
+      console.log("🚀 Starting charging session...");
+
+      // Validate
+      if (!data.station.id) throw new Error("Missing station.id");
+      if (!data.charger.stationId) throw new Error("Missing charger.stationId");
+      if (!data.connector.portId) throw new Error("Missing connector.id");
 
       const sessionData: ChargingSession = {
-        ...data,
         isCharging: true,
+
+        stationName: data.charger.name,
+        stationId: data.charger.stationId,
+
+        SiteId: data.station.id,
+        siteAddress: data.station.address,
+
+        connector: data.connector,
+
+        transactionId: data.transactionId,
         startTime: new Date().toISOString(),
-        bookingId: data.bookingId || generateBookingId(),
       };
-      
+
+      console.log("🔥 FINAL SAVED SESSION:", sessionData);
+
       setChargingSession(sessionData);
       await AsyncStorage.setItem('chargingSession', JSON.stringify(sessionData));
-      console.log('✅ Charging session started and saved');
-      
+
+      console.log("✅ Charging session saved.");
     } catch (error) {
-      console.error('❌ Error starting charging session:', error);
+      console.error("❌ Error in startCharging:", error);
       throw error;
     }
   }, []);
 
-  /**
-   * Stops the current charging session and clears all stored data
-   */
-  const stopCharging = useCallback(async (): Promise<void> => {
+  // STOP CHARGING -----------------------------------------------------
+  const stopCharging = useCallback(async () => {
     try {
-      console.log('🛑 Stopping charging session...');
-      
-      // Clear state first
+      console.log("🛑 Stopping session...");
+
       setChargingSession(null);
-      
-      // Clear storage
       await AsyncStorage.removeItem('chargingSession');
-      
-      console.log('✅ Charging session stopped and cleared');
-      
+
+      console.log("✅ Session cleared.");
     } catch (error) {
-      console.error('❌ Error stopping charging session:', error);
+      console.error("❌ Error stopping session:", error);
       throw error;
     }
   }, []);
 
-  const contextValue: ChargingContextProps = {
+  const value: ChargingContextProps = {
     chargingSession,
     startCharging,
     stopCharging,
     isLoading,
   };
 
-  return (
-    <ChargingContext.Provider value={contextValue}>
-      {children}
-    </ChargingContext.Provider>
-  );
+  return <ChargingContext.Provider value={value}>{children}</ChargingContext.Provider>;
 };
 
 // ===================================================================
@@ -207,13 +188,6 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
 export const useCharging = (): ChargingContextProps => {
   const context = useContext(ChargingContext);
-  if (!context) {
-    throw new Error('useCharging must be used within a ChargingProvider');
-  }
+  if (!context) throw new Error("useCharging must be used inside ChargingProvider");
   return context;
-};
-
-// Helper function
-const generateBookingId = (): string => {
-  return Math.random().toString(36).substring(2, 10).toUpperCase();
 };

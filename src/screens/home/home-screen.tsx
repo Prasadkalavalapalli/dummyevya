@@ -12,8 +12,9 @@ import { nav } from '../../helpers/common-functions';
 import strings from '../../utils/strings';
 import { useAppContext } from '../../contexts/app-context';
 import FilterTabs from './FilterTabs';
-
 import { getUserDetails } from '../../redux/AuthSlice';
+import { useCharging } from '../../contexts/ChargingContext';
+import OnGoingBooking from './on-going-booking';
 
 // Memoize heavy components to prevent unnecessary re-renders
 const MemoizedCarList = React.memo(CarList);
@@ -25,7 +26,7 @@ const Home = ({ navigation }: any) => {
   const dispatch = useDispatch();
   const { contextState } = useAppContext();
   const { userId } = contextState;
-  
+   const {chargingSession} = useCharging();
  
 
   // Get data from Redux store
@@ -82,8 +83,43 @@ const Home = ({ navigation }: any) => {
           navigation={navigation}
         />
         <MemoizedFilterTabs />
+        {chargingSession ? (
+  <OnGoingBooking
+    stationName={chargingSession?.stationName}
+    address={chargingSession?.siteAddress}
+    date={new Date().toLocaleDateString('en-US', { 
+      weekday: 'short', 
+      month: 'short', 
+      day: 'numeric' 
+    })}
+    timeSlot="Now - Ongoing"
+    onNavigatePress={() => nav(navigation, strings.charging, 
+    //   {
+    //   station: {
+    //     id: chargingSession.SiteId,
+    //     name: chargingSession.stationName,
+    //     address: chargingSession.siteAddress,
+    //   },
+    //   connector: chargingSession.connector,
+    //   transactionId: chargingSession.transactionId,
+    // }
+  )}
+    onBookingPress={() => nav(navigation, strings.charging,
+    //    {
+    //   station: {
+    //     id: chargingSession.SiteId,
+    //     name: chargingSession.stationName,
+    //     address: chargingSession.siteAddress,
+    //   },
+    //   connector: chargingSession.connector,
+    //   transactionId: chargingSession.transactionId,
+    // }
+  )}
+    show={true}
+  />
+) : null}
         <MemoizedMapSection moveToMaps={() => nav(navigation, strings.maptab)} />
-         
+       
       </RootScroll>
     </>
   );

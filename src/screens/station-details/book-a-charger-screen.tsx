@@ -11,7 +11,7 @@ import {
 import { h } from '../../constants/dimensions';
 import { pallette } from '../../utils/pallette';
 import { adjust } from '../../helpers/common-functions';
-import { bold, semibold, regular ,medium} from '../../utils/fonts';
+import { bold, semibold, regular, medium } from '../../utils/fonts';
 import Header from '../../components/header-with-skip';
 import ErrorMessage from '../../extra/errormessages';
 import BookingSuccessPopup from '../../extra/BookingSuccessPopup';
@@ -121,6 +121,48 @@ const isTimeSlotInPast = (timeSlot: string): boolean => {
   return slotTimeMinutes < currentTimeMinutes;
 };
 
+// NEW FUNCTION: Round minutes DOWN to the nearest 15-minute interval (for start times)
+const roundDownTo15Minutes = (minutes: number): number => {
+  return Math.floor(minutes / TIME_CONFIG.INTERVAL_MINUTES) * TIME_CONFIG.INTERVAL_MINUTES;
+};
+
+// NEW FUNCTION: Round minutes UP to the nearest 15-minute interval (for end times)
+const roundUpTo15Minutes = (minutes: number): number => {
+  return Math.ceil(minutes / TIME_CONFIG.INTERVAL_MINUTES) * TIME_CONFIG.INTERVAL_MINUTES;
+};
+
+// NEW FUNCTION: Convert reservation time to display format
+const convertReservationTimeToSlotFormat = (dateString: string, isStartTime: boolean = true): string => {
+  const date = new Date(dateString);
+  const hours = date.getUTCHours();
+  const minutes = date.getUTCMinutes();
+  
+  // Use roundDown for start times, roundUp for end times
+  const roundedMinutes = isStartTime 
+    ? roundDownTo15Minutes(minutes)
+    : roundUpTo15Minutes(minutes);
+  
+  const period = hours >= 12 ? 'pm' : 'am';
+  const displayHour = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
+  
+  return `${displayHour}:${roundedMinutes.toString().padStart(2, '0')} ${period}`;
+};
+
+// NEW FUNCTION: Get all time slots between start and end time (in 15-min intervals)
+const getTimeSlotsBetween = (startTime: string, endTime: string): string[] => {
+  const slots: string[] = [];
+  const startMinutes = convertTimeToMinutes(startTime);
+  const endMinutes = convertTimeToMinutes(endTime);
+  
+  let currentMinutes = startMinutes;
+  while (currentMinutes < endMinutes) { // Use < instead of <= (end time is exclusive)
+    slots.push(convertMinutesToTimeString(currentMinutes));
+    currentMinutes += TIME_CONFIG.INTERVAL_MINUTES;
+  }
+  
+  return slots;
+};
+
 const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation }) => {
   const { station, connector, Charger } = route.params || {};
   const { contextState } = useAppContext();
@@ -157,30 +199,31 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
         }
 
         const response = await StationsService.getPortReservations(portId);
-        // console.log(reservations"response);
-        const reservations = response|| [];
-        console.log("reservations",reservations)
-        const bookedSlotsList = reservations.flatMap((reservation: any) => {
-          const startTime = new Date(reservation.startTime);
-          const endTime = new Date(reservation.endTime);
-          const slots: string[] = [];
+        const reservations = response.data|| [];
+        console.log("reservations", reservations);
+        
+        const bookedSlotsList: string[] = [];
+        
+        reservations.forEach((reservation: any) => {
+          // For start time: Round DOWN to nearest 15 minutes
+          const startSlot = convertReservationTimeToSlotFormat(reservation.startTime, true);
           
-          let currentTime = new Date(startTime);
+          // For end time: Round UP to nearest 15 minutes
+          const endSlot = convertReservationTimeToSlotFormat(reservation.endTime, false);
           
-          while (currentTime < endTime) {
-            const hours = currentTime.getUTCHours();
-            const minutes = currentTime.getUTCMinutes();
-            const period = hours >= 12 ? 'pm' : 'am';
-            const displayHour = hours > 12 ? hours - 12 : hours === 0 ? 12 : hours;
-            const timeString = `${displayHour}:${minutes.toString().padStart(2, '0')} ${period}`;
-            
-            slots.push(timeString);
-            currentTime.setMinutes(currentTime.getMinutes() + TIME_CONFIG.INTERVAL_MINUTES);
-          }
-          return slots;
+          console.log(`Reservation: ${reservation.startTime} -> ${reservation.endTime}`);
+          console.log(`Converted slots: ${startSlot} -> ${endSlot}`);
+          
+          // Get all slots between rounded start and end times
+          const slots = getTimeSlotsBetween(startSlot, endSlot);
+          console.log(`Slots to block: ${slots}`);
+          bookedSlotsList.push(...slots);
         });
 
-        setBookedSlots(bookedSlotsList);
+        // Remove duplicates
+        const uniqueBookedSlots = [...new Set(bookedSlotsList)];
+        console.log("Final booked slots:", uniqueBookedSlots);
+        setBookedSlots(uniqueBookedSlots);
 
         setTimeout(() => {
           const currentTimeSlot = getCurrentTimeSlot();
@@ -234,36 +277,30 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
       return;
     }
 
-      setIsLoading(true);
-      
-      const startTimeISO = convertToISOFormat(selectedSlot);
-      const endTimeISO = convertToISOFormat(
-        convertMinutesToTimeString(convertTimeToMinutes(selectedSlot) + TIME_CONFIG.INTERVAL_MINUTES)
-      );
+    setIsLoading(true);
+    
+    const startTimeISO = convertToISOFormat(selectedSlot);
+    const endTimeISO = convertToISOFormat(
+      convertMinutesToTimeString(convertTimeToMinutes(selectedSlot) + TIME_CONFIG.INTERVAL_MINUTES)
+    );
 
-      const reserveNowPayload = {
-        stationId: stationId,
-        portId: portId,
-        connectorId: connector?.slot || connector?.connectorId,
-        requestType: "ReserveNow",
-        idTag: user.mobileNumber,
-        userId: userId,
-        startDate:  startTimeISO,
-      };
+    const reserveNowPayload = {
+      stationId: stationId,
+      portId: portId,
+      connectorId: connector?.slot || connector?.connectorId,
+      requestType: "ReserveNow",
+      idTag: user.mobileNumber,
+      userId: userId,
+      startDate: startTimeISO,
+    };
 
-      navigation.navigate("Check In", { 
-
-        station: station, 
-
-        connector: connector,
-
-        payload: reserveNowPayload,
-
-        button:"Book Charger",
-
-      });
-      setIsLoading(false);
-   
+    navigation.navigate("Check In", { 
+      station: station, 
+      connector: connector,
+      payload: reserveNowPayload,
+      button: "Book Charger",
+    });
+    setIsLoading(false);
   };
 
   const handlePopupClose = (): void => {
@@ -324,8 +361,20 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
             <Text style={styles.timeValue}>{endTime}</Text>
           </View>
         </View>
-            <View style={{flexDirection:'row',justifyContent:'center',gap:20,}}><View style={{flexDirection:'row',alignItems:'center',gap:6}}><View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.primary}}></View><Text style={{fontSize:12,fontFamily:regular}}>Selected</Text></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.red}}></View><Text style={{fontSize:12,fontFamily:regular}}>Booked</Text></View><View style={{flexDirection:'row',alignItems:'center',gap:6}}><View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.grey}}></View><Text style={{fontSize:12,fontFamily:regular}}>Unavailable</Text></View></View>
-        
+        <View style={{flexDirection:'row',justifyContent:'center',gap:20,}}>
+          <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+            <View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.primary}}></View>
+            <Text style={{fontSize:12,fontFamily:regular}}>Selected</Text>
+          </View>
+          <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+            <View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.red}}></View>
+            <Text style={{fontSize:12,fontFamily:regular}}>Booked</Text>
+          </View>
+          <View style={{flexDirection:'row',alignItems:'center',gap:6}}>
+            <View style={{width:12,height:12,borderRadius:6,backgroundColor:pallette.grey}}></View>
+            <Text style={{fontSize:12,fontFamily:regular}}>Unavailable</Text>
+          </View>
+        </View>
         
         <ScrollView 
           ref={scrollRef} 
@@ -391,9 +440,9 @@ const BookChargerScreen: React.FC<BookChargerScreenProps> = ({ route, navigation
               <ActivityIndicator size="small" color={pallette.white} />
             ) : (
               <Text style={[
-              styles.bookButtonText,
-              (!selectedSlot || isLoading) && styles.disabledButtonText,
-            ]}>
+                styles.bookButtonText,
+                (!selectedSlot || isLoading) && styles.disabledButtonText,
+              ]}>
                 {!selectedSlot ? 'Select Time Slot' : 'Continue To Book'}
               </Text>
             )}
@@ -431,7 +480,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-   disabledButton: {
+  disabledButton: {
     backgroundColor: pallette.mediumgrey,
     borderColor: pallette.mediumgrey,
   },
@@ -440,8 +489,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: bold,
   },
-  disabledButtonText:{
-color: pallette.white,
+  disabledButtonText: {
+    color: pallette.white,
   },
   stationCard: {
     backgroundColor: pallette.lightgrey,
@@ -588,17 +637,13 @@ color: pallette.white,
     borderWidth: 1,
     padding: 8,
     borderRadius: 8,
-    // marginVertical: 8,
   },
   termsheader: {
-   fontSize: adjust(12),
-    // marginTop: 3,
+    fontSize: adjust(12),
     fontFamily: medium,
-    // marginBottom: 8,
     color: pallette.black,
   },
   termsText: {
-  // marginTop: 9,
     color: '#A0522D',
     fontSize: adjust(11),
     marginBottom: 2,

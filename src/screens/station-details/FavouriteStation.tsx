@@ -103,7 +103,6 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
       const response = await StationsService.getFavoriteStations(finalUserId);
       console.log(response);
        // Handle "No favorite stations" message
-         
       if (response.success) {
         if (Array.isArray(response.data)) {
           setFavoriteStations(response.data);
@@ -145,39 +144,39 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
   };
 
   // Add station to favorites
-  const addToFavorites = async (stationId: number, stationName: string) => {
-    if (!finalUserId) {
-      showErrorToast('User ID not available');
-      return;
-    }
+  // const addToFavorites = async (stationId: number, stationName: string) => {
+  //   if (!finalUserId) {
+  //     showErrorToast('User ID not available');
+  //     return;
+  //   }
 
-    setAddingFavorite(true);
-    try {
-      const response = await StationsService.addFavoriteStation(finalUserId, stationId);
+  //   setAddingFavorite(true);
+  //   try {
+  //     const response = await StationsService.addFavoriteStation(finalUserId, stationId);
       
-      if (response.success) {
-        if (response.data?.message) {
-          if (response.data.message.includes('User not found')) {
-            showErrorAlert(`User with ID ${finalUserId} not found. Please check your account.`);
-          } else if (response.data.message.includes('Station not found')) {
-            showErrorToast(`Station with ID ${stationId} not found`);
-          } else if (response.data.message.includes('already exists')) {
-            showInfoToast('Station is already in your favorites');
-          } else if (response.data.message.includes('added')) {
-            showSuccessToast(`${stationName} added to favorites!`);
-            loadFavoriteStations(); // Refresh list
-          }
-        }
-      } else {
-        throw new Error(response.data?.message || 'Failed to add station to favorites');
-      }
-    } catch (error: any) {
-      const errorMsg = error.message || 'Failed to add station to favorites';
-      showErrorToast(errorMsg);
-    } finally {
-      setAddingFavorite(false);
-    }
-  };
+  //     if (response.success) {
+  //       if (response.data?.message) {
+  //         if (response.data.message.includes('User not found')) {
+  //           showErrorAlert(`User with ID ${finalUserId} not found. Please check your account.`);
+  //         } else if (response.data.message.includes('Station not found')) {
+  //           showErrorToast(`Station with ID ${stationId} not found`);
+  //         } else if (response.data.message.includes('already exists')) {
+  //           showInfoToast('Station is already in your favorites');
+  //         } else if (response.data.message.includes('added')) {
+  //           showSuccessToast(`${stationName} added to favorites!`);
+  //           loadFavoriteStations(); // Refresh list
+  //         }
+  //       }
+  //     } else {
+  //       throw new Error(response.data?.message || 'Failed to add station to favorites');
+  //     }
+  //   } catch (error: any) {
+  //     const errorMsg = error.message || 'Failed to add station to favorites';
+  //     showErrorToast(errorMsg);
+  //   } finally {
+  //     setAddingFavorite(false);
+  //   }
+  // };
 
   // Show remove confirmation alert
   const showRemoveConfirmation = (stationId: number, stationName: string) => {
@@ -185,6 +184,7 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
     setAlertMessage(`Are you sure you want to remove "${stationName}" from favorites?`);
     setShowAlert(true);
     setAlertCallback(() => () => handleRemoveFavorite(stationId, stationName));
+   
   };
 
   // Handle favorite station removal
@@ -208,6 +208,7 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
               prev.filter(station => station.stationId !== stationId)
             );
           }
+           handleRefresh();
         }
       } else {
         throw new Error(response.data?.message || 'Failed to remove station from favorites');
@@ -222,23 +223,23 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
   const renderFavoriteStation = ({ item }) => (
     <View style={styles.stationCard}>
       <View style={styles.stationInfo}>
-        <Text style={styles.stationName}>{item.stationName}</Text>
-        <Text style={styles.stationId}>ID: {item.stationId}</Text>
+        <Text style={styles.stationName}>{item.siteName}</Text>
+        <Text style={styles.stationId}>ID: {item.siteId}</Text>
         <View style={styles.statusContainer}>
-          <View 
+          {/* <View 
             style={[
               styles.statusBadge, 
               { backgroundColor: getStatusColor(item.stationStatus) }
             ]}
           >
-            <Text style={styles.statusText}>{item.stationStatus || 'Unknown'}</Text>
-          </View>
+            {/* <Text style={styles.statusText}>{item.stationStatus || 'Unknown'}</Text> 
+          </View> */}
         </View>
       </View>
       
       <TouchableOpacity 
         style={styles.removeButton}
-        onPress={() => showRemoveConfirmation(item.stationId, item.stationName)}
+        onPress={() => showRemoveConfirmation(item.siteId, item.siteName)}
         disabled={addingFavorite}
       >
         <Text style={styles.removeButtonText}>Remove</Text>
@@ -311,7 +312,7 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
         <FlatList
           data={favoriteStations}
           renderItem={renderFavoriteStation}
-          keyExtractor={(item) => item.stationId.toString()}
+          keyExtractor={(item) => item.siteId}
           ListEmptyComponent={renderEmptyState}
           contentContainerStyle={[
             styles.listContainer,
