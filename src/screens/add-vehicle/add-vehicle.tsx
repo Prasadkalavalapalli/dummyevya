@@ -21,7 +21,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { getUserDetails } from '../../redux/AuthSlice';
 import StationsService from '../../axios/Apis';
 import AlertMessage from '../../extra/alertmessage'; // Import your custom alert component
-
+import Toast from 'react-native-toast-message';
 // Reusable scroll wrapper component
 const RootScroll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollView}>
@@ -242,12 +242,16 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
       const result = await StationsService.addVehicle(vehicleData);
       
       if (result.success) {
-        setAlertMessage('Vehicle Added Successfully');
+        Toast.show({type: 'success', text1:'Vehicle Added Successfully'});
+        // setAlertMessage('Vehicle Added Successfully');
+        getVehicles();
       } else {
-        setAlertMessage(result.message || 'Failed to add vehicle');
+        Toast.show({type: 'error', text1:result.message || 'Failed to add vehicle'});
+        // setAlertMessage(result.message || 'Failed to add vehicle');
       }
     } catch (error) {
-      setAlertMessage('Failed to add vehicle. Please try again.');
+      Toast.show({type: 'error', text1:'Failed to add vehicle. Please try again.'});
+      // setAlertMessage('Failed to add vehicle. Please try again.');
     } finally {
       setLoading(false);
     }

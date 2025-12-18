@@ -76,12 +76,12 @@ const AccountTabs: React.FC<AccountTabsProps> = ({ navigation }) => {
       icon: "map-marker-alt", 
       onPress: () => nav(navigation, strings.address)
     },
-    { 
-      id: "5", 
-      title: "Profile", 
-      icon: "user-alt", 
-      onPress: () => nav(navigation, strings.profile, { from: 'account' }) 
-    },
+    // { 
+    //   id: "5", 
+    //   title: "Profile", 
+    //   icon: "user-alt", 
+    //   onPress: () => nav(navigation, strings.profile, { from: 'account' }) 
+    // },
     { 
       id: "6", 
       title: "Payment Methods", 

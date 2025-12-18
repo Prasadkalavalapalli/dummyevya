@@ -254,7 +254,7 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
           autoCorrect={false}
         />
         
-        <InputField
+        <InputField style={{color: pallette.grey,fontFamily: semibold,}}
           label="Mobile"
           value={mobile}
           onValueChange={setMobile}

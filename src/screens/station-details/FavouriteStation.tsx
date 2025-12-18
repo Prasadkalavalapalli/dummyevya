@@ -6,8 +6,8 @@ import {
   TouchableOpacity,
   FlatList,
   ActivityIndicator,
-  Alert,
   RefreshControl,
+  Image,
 } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useAppContext } from '../../contexts/app-context';
@@ -19,6 +19,7 @@ import { adjust } from '../../helpers/common-functions';
 import { regular, medium, bold } from '../../utils/fonts';
 import Header from '../../components/header-with-skip';
 import AlertMessage from '../../extra/alertmessage';
+import { Icon } from 'react-native-vector-icons/Icon';
 
 const FavoriteStationsScreen = ({ navigation, route }) => {
   const { user } = useSelector((state: any) => state.auth);
@@ -101,8 +102,8 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
     setLoading(true);
     try {
       const response = await StationsService.getFavoriteStations(finalUserId);
-      console.log(response);
-       // Handle "No favorite stations" message
+      
+      // Handle "No favorite stations" message
       if (response.success) {
         if (Array.isArray(response.data)) {
           setFavoriteStations(response.data);
@@ -117,10 +118,10 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
         } else {
           setFavoriteStations([]);
         }
-      }  else if (response.message.includes('No favourite stations found for this user')) {
-            setFavoriteStations([]);
-            showInfoToast('No favorite stations found');}
-      else {
+      } else if (response.message && response.message.includes('No favourite stations found for this user')) {
+        setFavoriteStations([]);
+        showInfoToast('No favorite stations found');
+      } else {
         throw new Error(response.data?.message || 'Failed to load favorite stations');
       }
     } catch (error: any) {
@@ -143,48 +144,12 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
     loadFavoriteStations();
   };
 
-  // Add station to favorites
-  // const addToFavorites = async (stationId: number, stationName: string) => {
-  //   if (!finalUserId) {
-  //     showErrorToast('User ID not available');
-  //     return;
-  //   }
-
-  //   setAddingFavorite(true);
-  //   try {
-  //     const response = await StationsService.addFavoriteStation(finalUserId, stationId);
-      
-  //     if (response.success) {
-  //       if (response.data?.message) {
-  //         if (response.data.message.includes('User not found')) {
-  //           showErrorAlert(`User with ID ${finalUserId} not found. Please check your account.`);
-  //         } else if (response.data.message.includes('Station not found')) {
-  //           showErrorToast(`Station with ID ${stationId} not found`);
-  //         } else if (response.data.message.includes('already exists')) {
-  //           showInfoToast('Station is already in your favorites');
-  //         } else if (response.data.message.includes('added')) {
-  //           showSuccessToast(`${stationName} added to favorites!`);
-  //           loadFavoriteStations(); // Refresh list
-  //         }
-  //       }
-  //     } else {
-  //       throw new Error(response.data?.message || 'Failed to add station to favorites');
-  //     }
-  //   } catch (error: any) {
-  //     const errorMsg = error.message || 'Failed to add station to favorites';
-  //     showErrorToast(errorMsg);
-  //   } finally {
-  //     setAddingFavorite(false);
-  //   }
-  // };
-
   // Show remove confirmation alert
   const showRemoveConfirmation = (stationId: number, stationName: string) => {
     setStationToRemove({ stationId, stationName });
     setAlertMessage(`Are you sure you want to remove "${stationName}" from favorites?`);
     setShowAlert(true);
     setAlertCallback(() => () => handleRemoveFavorite(stationId, stationName));
-   
   };
 
   // Handle favorite station removal
@@ -205,10 +170,10 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
             showSuccessToast(`${stationName} removed from favorites`);
             // Remove from local state
             setFavoriteStations(prev => 
-              prev.filter(station => station.stationId !== stationId)
+              prev.filter(station => station.siteId !== stationId)
             );
           }
-           handleRefresh();
+          handleRefresh();
         }
       } else {
         throw new Error(response.data?.message || 'Failed to remove station from favorites');
@@ -219,33 +184,33 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
     }
   };
 
-  // Render favorite station item
-  const renderFavoriteStation = ({ item }) => (
-    <View style={styles.stationCard}>
-      <View style={styles.stationInfo}>
-        <Text style={styles.stationName}>{item.siteName}</Text>
-        <Text style={styles.stationId}>ID: {item.siteId}</Text>
-        <View style={styles.statusContainer}>
-          {/* <View 
-            style={[
-              styles.statusBadge, 
-              { backgroundColor: getStatusColor(item.stationStatus) }
-            ]}
-          >
-            {/* <Text style={styles.statusText}>{item.stationStatus || 'Unknown'}</Text> 
-          </View> */}
-        </View>
-      </View>
-      
-      <TouchableOpacity 
-        style={styles.removeButton}
-        onPress={() => showRemoveConfirmation(item.siteId, item.siteName)}
-        disabled={addingFavorite}
-      >
-        <Text style={styles.removeButtonText}>Remove</Text>
-      </TouchableOpacity>
-    </View>
-  );
+  // Get station details by ID
+  const getStationDetails = async (stationId: number) => {
+    try {
+      const response = await StationsService.siteDetailsbyId(stationId);
+      return response.data;
+    } catch (error) {
+      console.error('Error fetching station details:', error);
+      return null;
+    }
+  };
+
+  // Handle station card press
+  const handleStationCardPress = async (station: any) => {
+    try {
+      // Fetch latest station details
+      const stationDetails = await getStationDetails(station.siteId);
+      console.log(" stationDetails", stationDetails)
+      // Navigate to station details with complete data
+      navigation.navigate('StationDetails', {
+        station: stationDetails || station,
+        stationId: station.siteId,
+      });
+    } catch (error: any) {
+      const errorMsg = error.message || 'Failed to load station details';
+      showErrorToast(errorMsg);
+    }
+  };
 
   // Get status color based on station status
   const getStatusColor = (status: string) => {
@@ -260,6 +225,69 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
         return pallette.mediumgrey;
     }
   };
+
+  // Render favorite station item
+  const renderFavoriteStation = ({ item }) => (
+    <TouchableOpacity 
+      // onPress={() => handleStationCardPress(item)}
+      activeOpacity={0.8}
+      style={styles.cardTouchable}
+    >
+      <View style={styles.stationCard}>
+        <View style={styles.franchiseHeader}>
+          {/* Station Image */}
+          <Image
+            source={item.siteImage 
+              ? { uri: item.siteImage } 
+              : require('../../assets/images/franchises/f1.png')
+            } 
+            style={styles.franchiseImage} 
+          />
+          
+          <View style={styles.franchiseInfo}>
+            <Text style={styles.franchiseName}>{item.siteName}</Text>
+            
+            {/* Display location if available */}
+            {item.location && (
+              <View style={styles.locationContainer}>
+               {/* <Icon name="location-on" size={16} color={pallette.grey} /> */}
+                <Text style={styles.franchiseLocation} numberOfLines={2}>
+                  {item.location}
+                </Text>
+              </View>
+            )}
+            
+            {/* Station ID Badge */}
+            {/* <View style={styles.idBadge}>
+              <Text style={styles.idText}>ID: {item.siteId}</Text>
+            </View> */}
+          </View>
+          
+          {/* Remove Button */}
+          <TouchableOpacity 
+            style={styles.removeButton}
+            onPress={() => showRemoveConfirmation(item.siteId, item.siteName)}
+            disabled={addingFavorite}
+          >
+            <Text style={styles.removeButtonText}>Remove</Text>
+          </TouchableOpacity>
+        </View>
+        
+        {/* Status Indicator (if available) */}
+        {item.stationStatus && (
+          <View style={styles.statusRow}>
+            <View 
+              style={[
+                styles.statusDot, 
+                { backgroundColor: getStatusColor(item.stationStatus) }
+              ]}
+            />
+            <Text style={styles.statusText}>{item.stationStatus}</Text>
+          </View>
+        )}
+      </View>
+    </TouchableOpacity>
+  );
 
   // Render empty state
   const renderEmptyState = () => (
@@ -288,12 +316,6 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
     }
   };
 
-  // Example function to add station to favorites (can be called from other screens)
-  const handleAddFromOtherScreen = () => {
-    // This would typically be called from a station details screen
-    // Example: addToFavorites(14, "Evya Avyaya Station");
-  };
-
   return (
     <View style={styles.container}>
       <Header
@@ -312,7 +334,7 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
         <FlatList
           data={favoriteStations}
           renderItem={renderFavoriteStation}
-          keyExtractor={(item) => item.siteId}
+          keyExtractor={(item) => item.siteId.toString()}
           ListEmptyComponent={renderEmptyState}
           contentContainerStyle={[
             styles.listContainer,
@@ -345,7 +367,7 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: pallette.white,
-    paddingTop:25,
+    paddingTop: 25,
   },
   loadingContainer: {
     flex: 1,
@@ -365,63 +387,106 @@ const styles = StyleSheet.create({
   emptyListContainer: {
     flexGrow: 1,
   },
+  cardTouchable: {
+    marginBottom: h * 0.015,
+  },
   stationCard: {
     backgroundColor: pallette.white,
     borderRadius: w * 0.04,
     padding: w * 0.04,
-    marginBottom: h * 0.015,
     shadowColor: pallette.black,
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
-    borderLeftWidth: 4,
-    borderLeftColor: pallette.primary,
+    borderWidth: 1,
+    borderColor: pallette.lightgrey,
+  },
+  franchiseHeader: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    marginBottom: h * 0.01,
   },
-  stationInfo: {
+  franchiseImage: {
+    height: h * 0.07,
+    width: h * 0.07,
+    borderRadius: w * 0.02,
+    resizeMode: 'cover',
+    backgroundColor: pallette.lightgrey,
+  },
+  franchiseInfo: {
     flex: 1,
+    marginLeft: w * 0.04,
+    justifyContent: 'center',
   },
-  stationName: {
+  franchiseName: {
     fontSize: adjust(16),
     color: pallette.black,
     fontFamily: bold,
-    marginBottom: 4,
+    marginBottom: h * 0.005,
   },
-  stationId: {
+  locationContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: h * 0.005,
+  },
+  locationIcon: {
+    width: 12,
+    height: 12,
+    marginRight: 4,
+    tintColor: pallette.grey,
+  },
+  franchiseLocation: {
     fontSize: adjust(12),
     color: pallette.grey,
     fontFamily: regular,
-    marginBottom: 8,
+    flex: 1,
   },
-  statusContainer: {
-    flexDirection: 'row',
+  idBadge: {
+    backgroundColor: pallette.primaryLight,
+    paddingHorizontal: w * 0.02,
+    paddingVertical: h * 0.003,
+    borderRadius: 4,
+    alignSelf: 'flex-start',
+    marginTop: h * 0.003,
   },
-  statusBadge: {
-    paddingHorizontal: w * 0.03,
-    paddingVertical: w * 0.01,
-    borderRadius: w * 0.02,
-  },
-  statusText: {
+  idText: {
     fontSize: adjust(10),
-    color: pallette.white,
+    color: pallette.primary,
     fontFamily: medium,
   },
   removeButton: {
     backgroundColor: pallette.red,
-    paddingHorizontal: w * 0.04,
-    paddingVertical: h * 0.012,
-    borderRadius: w * 0.02,
-    marginLeft: w * 0.02,
-    minWidth: w * 0.2,
+    paddingHorizontal: w * 0.03,
+    paddingVertical: h * 0.008,
+    borderRadius: w * 0.015,
     alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: w * 0.02,
   },
   removeButtonText: {
     color: pallette.white,
     fontSize: adjust(12),
     fontFamily: medium,
+  },
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: h * 0.01,
+    paddingTop: h * 0.01,
+    borderTopWidth: 1,
+    borderTopColor: pallette.lightgrey,
+  },
+  statusDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    marginRight: 6,
+  },
+  statusText: {
+    fontSize: adjust(11),
+    color: pallette.grey,
+    fontFamily: regular,
   },
   emptyContainer: {
     flex: 1,

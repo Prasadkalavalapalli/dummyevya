@@ -7,6 +7,7 @@ import Header from '../../components/header-with-skip';
 import ChargingStatus from './charging-status';
 import StationsService from '../../axios/Apis';
 import { useCharging } from '../../contexts/ChargingContext';
+import strings from '../../utils/strings';
 
 interface LiveChargingData {
   power: number;
@@ -235,7 +236,7 @@ const Charging = () => {
   return (
     <RootScroll>
       <Header
-        onback={() => navigation.goBack()}
+        onback={() =>navigation.navigate(strings.home)}
         active={1}
         onSkip={() => {}}
         skippable={false}

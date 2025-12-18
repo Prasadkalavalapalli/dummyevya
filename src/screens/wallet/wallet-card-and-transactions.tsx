@@ -30,9 +30,10 @@ interface WalletData {
 
 // Transaction Item Component
 export const TransactionItem: React.FC<{ item: Transaction }> = ({ item }) => (
+  (console.log(item)),  
   <View style={styles.transactionCard}>
     <View style={styles.transactionInfo}>
-      <Text style={styles.transactionTitle}>{item.title}</Text>
+      <Text style={styles.transactionTitle}>{item.originalData.comment}</Text>
       <Text style={styles.transactionDate}>
         {item.date} | {item.time}
       </Text>
@@ -55,6 +56,7 @@ const WalletAndTransactions: React.FC<{ navigation: any; route: any }> = ({ navi
   const [error, setError] = useState<string | null>(null);
   const { contextState, } = useAppContext();
   const { userId } = contextState;
+console.log("transactions",transactions);
 
   const fetchData = async (showRefresh = false) => {
    try {

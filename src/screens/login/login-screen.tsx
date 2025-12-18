@@ -101,7 +101,8 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
               text2: 'You have successfully logged in.',
             });
 
-            // Navigate to main app screen
+             setTimeout(() => {
+          // Navigate to main app screen
             navigation.reset({
               index: 0,
               routes: [
@@ -110,7 +111,8 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
                   key: `home-${Date.now()}`,
                 },
               ],
-            });
+            });},500)
+            
           }
         } catch (err) {
           Toast.show({

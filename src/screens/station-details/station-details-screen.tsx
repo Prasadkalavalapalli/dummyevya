@@ -281,7 +281,7 @@ const EVChargingScreen: React.FC<EVChargingScreenProps> = ({ navigation, route }
   const { contextState } = useAppContext();
   const { userId } = contextState;
 
- 
+ console.log("station",station);
 
   const fetchPortAvailability = async (portId: string) => {
     try {
@@ -321,7 +321,7 @@ console.log(response.data);
     if (!stationData) return null;
     
     const sourceData = stationData.originalData || stationData;
-    
+    console.log(sourceData);
     return {
       id: sourceData.siteId || stationData.id,
       evya: (sourceData.ownerOrgId || stationData.ownerOrgId) != null ? true : false,
@@ -569,7 +569,7 @@ console.log(response.data);
   }
 
   const transformedStation = transformStationData(station);
-  
+  console.log("transformedStation",transformedStation)
   if (!transformedStation) {
     return (
       <View style={styles.loadingContainer}>
@@ -577,6 +577,7 @@ console.log(response.data);
       </View>
     );
   }
+
 
   const tabs = ["Chargers", "Information"];
   
@@ -615,7 +616,7 @@ console.log(response.data);
             <Text style={styles.stationName}>
               {transformedStation.name || "Charging Station"}
             </Text>
-            
+             <View style={styles.stationHeader}>
             {loadingFavStatus ? (
               <TouchableOpacity style={styles.iconButton} disabled>
                 <ActivityIndicator size="small" color={pallette.primary} />
@@ -641,7 +642,7 @@ console.log(response.data);
                 onPress={() => handleShareStation(transformedStation)}
               >
                 <Icon name="share" size={24} color={pallette.primary} />
-              </TouchableOpacity>
+              </TouchableOpacity></View>
           </View>
           <View style={styles.addressContainer}>
             <Icon name="location-on" size={16} color={pallette.grey} />
@@ -849,8 +850,10 @@ const styles = StyleSheet.create({
   actionIcons: {
     flexDirection: "row",
   },
+  
   iconButton: {
-    marginLeft: 16,
+    marginLeft: 1,
+    paddingEnd:10,
   },
   addressContainer: {
     flexDirection: "row",

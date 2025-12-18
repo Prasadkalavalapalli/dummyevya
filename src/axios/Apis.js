@@ -5,7 +5,7 @@ const API_URL = "https://backend.chargeevya.com/services/station";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
 const BASE_URL = "https://backend.chargeevya.com/api/mobile";
 const baseurl="https://backend.chargeevya.com/services";
-const OCPP_URL="http://13.232.8.31:8085/ocpp";
+const OCPP_URL="https://ocpp.evyaa.com/ocpp";
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -111,7 +111,7 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
   // console.log("URL:", `${API_URL}?${queryString}`);
   // console.log("Params Object:", params);
 
-  const response = await axios.get(`${API_URL}/getstationsjson`, { params, signal });
+  const response = await axios.get(`${API_URL}/getstations`, { params, signal });
 
   if (response.status === 204) return [];
 

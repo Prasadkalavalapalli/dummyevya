@@ -82,7 +82,7 @@ const NeedHelpPopup: React.FC<Props> = ({ visible, onClose, onSubmit }) => {
             onSubmit({ 
               issue: title.trim(), 
               category, 
-              description: description.trim(), 
+              comment: description.trim(), 
               email: email.trim() || undefined 
             });
             resetForm();

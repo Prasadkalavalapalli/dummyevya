@@ -1,5 +1,5 @@
 // charging-status.tsx
-import React, { useState, useEffect, useCallback, memo } from "react";
+import React, { useState, useEffect, useCallback, memo, useRef } from "react";
 import { 
   View, 
   Text, 
@@ -46,7 +46,6 @@ interface ChargingStatusProps {
   speed: number;
   vehicleName: string;
   vehicleNumber: string;
-  onStopCharging: () => Promise<void>;
   station: any;
   connector: any;
   charger: any;
@@ -383,8 +382,6 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   speed,
   vehicleName,
   vehicleNumber,
-  onStopCharging,
-  status,
   station,
   connector,
   charger,
@@ -392,6 +389,7 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   onChargingStopped,
   isLoading = false,
   onRefreshData, 
+  status,
 }) => {
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [selectedFeedback, setSelectedFeedback] = useState<string | null>(null);
@@ -400,20 +398,21 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
   const [sessionData, setSessionData] = useState<SessionData | null>(null);
   const [reloading, setReloading] = useState(false);
   
-  console.log(charger);
   const { userId } = useAppContext().contextState;
   const { startCharging, stopCharging, chargingSession } = useCharging();
   const navigation = useNavigation();
 
-  const stopAttemptRef = React.useRef(false);
-  const autoStopHandledRef = React.useRef(false);
-  const isInitializingRef = React.useRef(false);
+  const stopAttemptRef = useRef(false);
+  const autoStopHandledRef = useRef(false);
+  const isInitializingRef = useRef(false);
+  const navigationAttemptedRef = useRef(false);
 
-  const progressSize = 200; // Fixed size or calculate based on screen
+  const progressSize = 200;
   const progressStrokeWidth = 8;
   
   const statusConfig = STATUS_CONFIG[status] || STATUS_CONFIG.Default;
 
+  // Handle refresh data
   const handleRefreshData = useCallback(async () => {
     if (reloading || !onRefreshData) return;
     
@@ -443,6 +442,7 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     }
   }, [reloading, onRefreshData]);
 
+  // Initialize charging session
   useEffect(() => {
     const initializeSession = async () => {
       if (isInitializingRef.current || chargingSession || status !== 'Charging') {
@@ -477,7 +477,10 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
             isCharging: true,
           });
 
+          console.log('✅ Charging session initialized');
+
         } catch (error) {
+          console.error('Failed to start charging session:', error);
           setAlertMessage("Failed to start charging session");
         } finally {
           isInitializingRef.current = false;
@@ -488,58 +491,65 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     initializeSession();
   }, [station, connector, charger, chargingSession, status, onChargingStarted, startCharging]);
 
+  // Handle auto-stop when status changes
   useEffect(() => {
     const handleAutoStop = async () => {
-      if (chargingSession && (status === 'NoData' || status === 'Finishing' || status === 'Stopped'||status === 'Available') && !autoStopHandledRef.current) {
+      if (chargingSession && (status === 'Stopped' ||status === 'Available' || status === 'Completed' || status === 'Finishing') && !autoStopHandledRef.current) {
+        console.log('🔄 Auto-stop triggered for status:', status);
         autoStopHandledRef.current = true;
         
         try {
-          await stopCharging();
+          const finalSessionData: SessionData = {
+            bookingId: chargingSession.transactionId || generateBookingId(),
+            date: formatDate(),
+            time: formatTime(),
+            stationName: chargingSession.stationName || DEFAULT_VALUES.STATION_NAME,
+            stationAddress: chargingSession.siteAddress || DEFAULT_VALUES.STATION_ADDRESS,
+            stationProvider: DEFAULT_VALUES.STATION_PROVIDER,
+            chargingCost: cost || DEFAULT_VALUES.COST,
+            totalCost: totalCost || DEFAULT_VALUES.COST,
+            units: units || Number(DEFAULT_VALUES.UNITS),
+            status: status,
+          };
           
-          if (units >= 0 || parseFloat(cost) >= 0) {
-            const finalSessionData: SessionData = {
-              bookingId: chargingSession.transactionId || generateBookingId(),
-              date: formatDate(),
-              time: formatTime(),
-              stationName: chargingSession.stationName || DEFAULT_VALUES.STATION_NAME,
-              stationAddress: chargingSession.siteAddress || DEFAULT_VALUES.STATION_ADDRESS,
-              stationProvider: DEFAULT_VALUES.STATION_PROVIDER,
-              chargingCost: cost || DEFAULT_VALUES.COST,
-              totalCost: totalCost || DEFAULT_VALUES.COST,
-              units: units || Number(DEFAULT_VALUES.UNITS),
-              status: status,
-            };
-            
-            setSessionData(finalSessionData);
-            setAlertMessage(`Charging ${status.toLowerCase()} successfully`);
-            setIsModalVisible(true);
-          } else {
-            setAlertMessage("Charging session ended");
-          }
+          // Set session data BEFORE showing modal
+          setSessionData(finalSessionData);
+          setAlertMessage(`Charging ${status.toLowerCase()} successfully`);
           
+          // Show modal first, then clear session
+          setIsModalVisible(true);
+          
+          // Call onChargingStopped callback
           onChargingStopped();
           
+          console.log('✅ Auto-stop completed');
+          
         } catch (error) {
+          console.error('Error during auto-stop:', error);
           setAlertMessage("Error during auto-stop");
         } finally {
           setIsStopping(false);
-          setTimeout(() => {
-            autoStopHandledRef.current = false;
-          }, 3000);
+          stopAttemptRef.current = false;
         }
       }
     };
 
     handleAutoStop();
 
+    // Reset autoStopHandled when status goes back to Charging
     if (status === 'Charging') {
       autoStopHandledRef.current = false;
     }
-  }, [status, stopCharging, onChargingStopped, chargingSession, cost, totalCost, units]);
+  }, [status, chargingSession, cost, totalCost, units, onChargingStopped]);
 
+  // Handle stop charging button
   const handleStopCharging = useCallback(async (): Promise<void> => {
-    setAlertMessage('');
-    if (isStopping || stopAttemptRef.current) return;
+    console.log('🛑 Stop charging requested');
+    
+    if (isStopping || stopAttemptRef.current) {
+      console.log('⚠️ Stop already in progress');
+      return;
+    }
     
     stopAttemptRef.current = true;
     setIsStopping(true);
@@ -548,67 +558,102 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
       const validationError = validateChargingParameters(userId, connector, charger);
       if (validationError) {
         setAlertMessage(validationError);
-        stopAttemptRef.current = false;
-        setIsStopping(false);
+        Toast.show({
+          type: 'error',
+          text1: 'Error',
+          text2: validationError,
+          position: 'top',
+          visibilityTime: 3000,
+        });
         return;
       }
 
       const payload = {
-        stationId: chargingSession?.stationId,
+        stationId: chargingSession?.stationId || station?.id,
         portId: connector?.portId,
-        connectorId: connector?.connectorId|| connector?.slot,
+        connectorId: connector?.connectorId || connector?.slot,
         requestType: "RemoteStop",
       };
         
+      console.log('📤 Sending stop request:', payload);
       const response = await StationsService.occprequests(payload);
       
       if (response.data?.statusCode === 200 && response.data?.status === "Accepted") {
         setAlertMessage("Stop request sent. Charging will stop shortly.");
         
-        await stopCharging();
+        Toast.show({
+          type: 'success',
+          text1: 'Success',
+          text2: 'Stop request sent. Charging will stop shortly.',
+          position: 'top',
+          visibilityTime: 3000,
+        });
         
-        setSessionData(null);
-        setSelectedFeedback(null);
-        
-        const finalSessionData: SessionData = {
-          bookingId: chargingSession?.transactionId || generateBookingId(),
-          date: formatDate(),
-          time: formatTime(),
-          stationName: chargingSession?.stationName || DEFAULT_VALUES.STATION_NAME,
-          stationAddress: chargingSession?.siteAddress || DEFAULT_VALUES.STATION_ADDRESS,
-          stationProvider: DEFAULT_VALUES.STATION_PROVIDER,
-          chargingCost: cost || DEFAULT_VALUES.COST,
-          totalCost: totalCost || DEFAULT_VALUES.COST,
-          units: units || Number(DEFAULT_VALUES.UNITS),
-          status: 'Stopped',
-        };
-        
-        setSessionData(finalSessionData);
-        onChargingStopped();
-        setIsModalVisible(true);
+        // Server will update status to 'Stopped', which will trigger auto-stop
+        console.log('✅ Stop request accepted');
         
       } else {
         const errorMsg = response.message || "Stop request failed";
         setAlertMessage(errorMsg);
+        Toast.show({
+          type: 'error',
+          text1: 'Error',
+          text2: errorMsg,
+          position: 'top',
+          visibilityTime: 3000,
+        });
       }
 
     } catch (error: any) {
+      console.error('❌ Stop charging error:', error);
       setAlertMessage(error.message || "Network error. Please try again.");
+      Toast.show({
+        type: 'error',
+        text1: 'Network Error',
+        text2: 'Failed to send stop request',
+        position: 'top',
+        visibilityTime: 3000,
+      });
     } finally {
       setIsStopping(false);
-      stopAttemptRef.current = false;
+      // Keep stopAttemptRef true until auto-stop completes
     }
-  }, [userId, connector, charger, chargingSession, isStopping, stopCharging, onChargingStopped, cost, totalCost, units]);
+  }, [userId, connector, charger, chargingSession, station, isStopping]);
 
+  // Handle modal close
   const handleModalClose = useCallback(async () => {
+    console.log('📭 Modal close requested');
+    
+    if (navigationAttemptedRef.current) {
+      console.log('⚠️ Navigation already attempted');
+      return;
+    }
+    
+    navigationAttemptedRef.current = true;
+    
     try {
-      await stopCharging();
+      // First close the modal
       setIsModalVisible(false);
       setSelectedFeedback(null);
       setSessionData(null);
       setAlertMessage("");
-      navigation.navigate(strings.home as never);
-    } catch (error) {
+      
+      // Clear the charging session
+      await stopCharging();
+      console.log('✅ Charging session cleared');
+      
+      // Wait a moment then navigate
+      setTimeout(() => {
+        console.log('🚀 Navigating to home...');
+        navigation.reset({
+          index: 0,
+          routes: [{ name: strings.home as never }],
+        });
+      }, 300);
+      
+    } catch (error: any) {
+      console.error('❌ Error in handleModalClose:', error);
+      // Fallback navigation
       navigation.navigate(strings.home as never);
     }
   }, [navigation, stopCharging]);
@@ -617,11 +662,14 @@ const ChargingStatus: React.FC<ChargingStatusProps> = ({
     setSelectedFeedback(feedback);
   }, []);
 
+  // Add cleanup on unmount
   useEffect(() => {
     return () => {
+      console.log('🧹 Cleaning up ChargingStatus');
       stopAttemptRef.current = false;
       autoStopHandledRef.current = false;
       isInitializingRef.current = false;
+      navigationAttemptedRef.current = false;
     };
   }, []);
 

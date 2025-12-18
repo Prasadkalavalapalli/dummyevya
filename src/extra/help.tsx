@@ -76,10 +76,10 @@ const HelpScreen: React.FC = () => {
     (t) =>
       t.status &&
       (activeTab === "open"
-        ? t.status.toLowerCase() === "open"
+        ? t.status.toLowerCase() === "open"||t.status.toLowerCase() === "inprogress"
         : ["closed", "resolved"].includes(t.status.toLowerCase()))
   );
-
+console.log(tickets);
   // Add new ticket
   const addTicket = async (ticketData: Partial<Ticket> & { type: string; userId: number }) => {
     try {
@@ -145,9 +145,9 @@ const HelpScreen: React.FC = () => {
   const getStatusColor = (status: string) => {
     const statusLower = status.toLowerCase();
     if (statusLower === 'open') return pallette.primary;
-    if (statusLower === 'closed') return pallette.green;
+    if (statusLower === 'closed') return pallette.lightred;
     if (statusLower === 'resolved') return pallette.l2;
-    if (statusLower === 'in progress') return pallette.gold;
+    if (statusLower === 'inprogress') return pallette.gold;
     return pallette.grey;
   };
 
@@ -167,17 +167,17 @@ const HelpScreen: React.FC = () => {
           <Text style={styles.ticketId}>#{item.ticketId}</Text>
           <Text style={styles.ticketCategory}>{item.category}</Text>
         </View>
-        <TouchableOpacity 
+        {/* <TouchableOpacity 
         style={styles.deleteButton}
         onPress={() => handleDeleteTicket(item)}
       >
         <Text style={styles.deleteButtonText}>Delete </Text>
-      </TouchableOpacity>
-        {/* <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) + '20' }]}>
+      </TouchableOpacity> */}
+        <View style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) + '20' }]}>
           <Text style={[styles.ticketStatus, { color: getStatusColor(item.status) }]}>
             {getStatusText(item.status)}
           </Text>
-        </View> */}
+        </View>
         
       </View>
       
@@ -185,7 +185,7 @@ const HelpScreen: React.FC = () => {
       
       {item.comment ? (
         <View style={styles.commentContainer}>
-          <Text style={styles.commentLabel}>Admin Response:</Text>
+          <Text style={styles.commentLabel}>Description:</Text>
           <Text style={styles.comment}>💬 {item.comment}</Text>
         </View>
       ) : null}
@@ -195,7 +195,7 @@ const HelpScreen: React.FC = () => {
           <Text style={styles.notesLabel}>Notes:</Text>
           {item.notes.map((n) => (
             <View key={n.id} style={styles.noteItem}>
-              <Text style={styles.noteTitle}>📝 {n.title}</Text>
+              <Text style={styles.noteTitle}> {n.title}</Text>
               <Text style={styles.noteText}>{n.notes}</Text>
             </View>
           ))}
