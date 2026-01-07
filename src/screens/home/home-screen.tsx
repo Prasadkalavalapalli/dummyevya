@@ -7,7 +7,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import CarList from './car-info-list';
 import MapSection from './map-section';
 import { pallette } from '../../utils/pallette';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, Dimensions } from 'react-native'; // Added Dimensions
 import { nav } from '../../helpers/common-functions';
 import strings from '../../utils/strings';
 import { useAppContext } from '../../contexts/app-context';
@@ -15,6 +15,11 @@ import FilterTabs from './FilterTabs';
 import { getUserDetails } from '../../redux/AuthSlice';
 import { useCharging } from '../../contexts/ChargingContext';
 import OnGoingBooking from './on-going-booking';
+import WebMapSection from '../map/WebMapSection';
+import { h } from '../../constants/dimensions';
+
+// Get screen dimensions
+const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 // Memoize heavy components to prevent unnecessary re-renders
 const MemoizedCarList = React.memo(CarList);
@@ -72,60 +77,50 @@ const Home = ({ navigation }: any) => {
         franchises={() => nav(navigation, strings.franchises, { franchises: [] })}
         profile={() => nav(navigation, strings.account)}
       />
-      <RootScroll
-        scrollEventThrottle={16}
-        removeClippedSubviews={true}
-      >
-        <MemoizedCarList
-          vehicles={vehicles}
-          active={activevehicle}
-          setActive={setActivevehicle}
-          navigation={navigation}
-        />
-        <MemoizedFilterTabs />
-        {chargingSession ? (
-  <OnGoingBooking
-    stationName={chargingSession?.stationName}
-    address={chargingSession?.siteAddress}
-    date={new Date().toLocaleDateString('en-US', { 
-      weekday: 'short', 
-      month: 'short', 
-      day: 'numeric' 
-    })}
-    timeSlot="Now - Ongoing"
-    onNavigatePress={() => nav(navigation, strings.charging, 
-    //   {
-    //   station: {
-    //     id: chargingSession.SiteId,
-    //     name: chargingSession.stationName,
-    //     address: chargingSession.siteAddress,
-    //   },
-    //   connector: chargingSession.connector,
-    //   transactionId: chargingSession.transactionId,
-    // }
-  )}
-    onBookingPress={() => nav(navigation, strings.charging,
-    //    {
-    //   station: {
-    //     id: chargingSession.SiteId,
-    //     name: chargingSession.stationName,
-    //     address: chargingSession.siteAddress,
-    //   },
-    //   connector: chargingSession.connector,
-    //   transactionId: chargingSession.transactionId,
-    // }
-  )}
-    show={true}
-  />
-) : null}
-        <MemoizedMapSection moveToMaps={() => nav(navigation, strings.maptab)} />
-       
-      </RootScroll>
+      <View style={styles.container}>
+        <RootScroll
+          scrollEventThrottle={16}
+          removeClippedSubviews={true}
+          style={styles.scrollView}
+          contentContainerStyle={styles.scrollContent}
+        >
+          <MemoizedCarList
+            vehicles={vehicles}
+            active={activevehicle}
+            setActive={setActivevehicle}
+            navigation={navigation}
+          />
+          {/* <MemoizedFilterTabs /> */}
+          {chargingSession ? (
+            <OnGoingBooking
+              stationName={chargingSession?.stationName}
+              address={chargingSession?.siteAddress}
+              date={new Date().toLocaleDateString('en-US', { 
+                weekday: 'short', 
+                month: 'short', 
+                day: 'numeric' 
+              })}
+              timeSlot="Now - Ongoing"
+              onNavigatePress={() => nav(navigation, strings.charging)}
+              onBookingPress={() => nav(navigation, strings.charging)}
+              show={true}
+            />
+          ) : null}
+
+        </RootScroll>
+        {/* WebMapSection outside of ScrollView with fixed height */}
+        <View style={styles.mapContainer}>
+           <WebMapSection />
+        </View>
+      </View>
     </>
   );
 };
 
 const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
@@ -136,6 +131,24 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: pallette.grey,
   },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    paddingBottom: 300, // Add padding to account for map height
+  },
+ mapContainer: {
+  position: 'absolute',
+  bottom: 0,
+  left: 0,
+  right: 0,
+  height: h * 0.62, // Fixed height for the map
+  backgroundColor: '#fff',
+  margin: 12,
+  borderRadius: 25, // Add border radius here
+  overflow: 'hidden', // This is important to clip the child map to the rounded corners
+},
 });
 
 export default Home;

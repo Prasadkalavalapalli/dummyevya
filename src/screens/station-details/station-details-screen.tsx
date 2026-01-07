@@ -350,7 +350,7 @@ console.log(response.data);
           price: `₹${port.billingAmount || 0}/${port["billing units"] || "kWh"}`,
           status: port.statusNotifications?.[0]?.status || "---",
           currentType: port.powerType || stationItem["current Type"] || "---",
-          capacity: `${port["power capacity"] || "---"}kW`,
+          capacity: `${port.powerCapacity} kW`|| "---" ,
           portId: port.portId || portIndex,
           connectorName: port.connectorName || `Port-${portIndex + 1}`,
         }))
@@ -358,20 +358,43 @@ console.log(response.data);
     };
   };
 
-
-  useEffect(() => {
-    if (route.params?.station && !station) {
-      try {
+useEffect(() => {
+  const loadStationData = async () => {
+    try {
+      if (route.params?.station) {
         const stationData = typeof route.params.station === "string"
           ? JSON.parse(route.params.station)
           : route.params.station;
-        setStation(stationData);
-      } catch (error) {
-        Alert.alert("Error", "Failed to load station data");
+        
+        const stationId = stationData.siteId;
+        console.log('stationId', stationId);
+        
+        if (stationId) {
+          const res = await StationsService.stationById(stationId);
+          
+          // Handle array response - take first element if it's an array
+          const stationResult = Array.isArray(res.data) && res.data.length > 0 
+            ? res.data[0]  // Take the first station from array
+            : res.data;     // Use as is if not an array
+          
+          console.log('Fetched station data:', stationResult);
+          setStation(stationResult);
+        } else {
+          // Use the stationData directly if no stationId
+          const stationResult = Array.isArray(stationData) && stationData.length > 0 
+            ? stationData[0]
+            : stationData;
+          setStation(stationResult);
+        }
       }
+    } catch (error) {
+      console.error("Error loading station data:", error);
+      Alert.alert("Error", "Failed to load station data");
     }
-  }, [route.params, station]);
+  };
 
+  loadStationData();
+}, [route.params]);
   useEffect(() => {
     if (station && !selectedCharger) {
       const transformed = transformStationData(station);

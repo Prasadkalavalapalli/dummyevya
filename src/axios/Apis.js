@@ -1,10 +1,8 @@
 import axios from "axios";
-import { ConvertedEVStations } from "../Apev/ConvertedEVStations";
-
-const API_URL = "https://backend.chargeevya.com/services/station";
+const API_URL = "https://server.evyaa.com/services/station";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
-const BASE_URL = "https://backend.chargeevya.com/api/mobile";
-const baseurl="https://backend.chargeevya.com/services";
+const BASE_URL = "https://server.evyaa.com/api/mobile";
+const baseurl="https://server.evyaa.com/services";
 const OCPP_URL="https://ocpp.evyaa.com/ocpp";
 
 const apiClient = axios.create({
@@ -614,6 +612,14 @@ getRequestedFranchises: async (userId) => {
 getstationById : async (stationId) => {
   try {
     const response = await axios.get(`${API_URL}/stationDetails/${stationId}`);
+    return response;
+  } catch (error) {
+    return handleError(error, "Failed to fetch reservation details");
+  }
+},
+stationById : async (stationId) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/Details?siteId=${stationId}`);
     return response;
   } catch (error) {
     return handleError(error, "Failed to fetch reservation details");

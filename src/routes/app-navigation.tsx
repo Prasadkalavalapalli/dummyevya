@@ -42,6 +42,7 @@ import PrivacyPolicy from '../screens/station-details/PrivacyPolicy';
 import { useCharging } from '../contexts/ChargingContext';
 import PaymentPage from '../screens/station-details/Paymentmethods';
 import FavouriteStation from '../screens/station-details/FavouriteStation';
+import WebMapSection from '../screens/map/WebMapSection';
 // import BookingSuccessPopup from '../screens/station-details/BookingSuccessPopup';
 
 const Stack = createNativeStackNavigator();
@@ -76,7 +77,7 @@ const HomeNav = () => {
       <Stack.Screen name={strings.address}component={AddressScreen}/>
       <Stack.Screen name={strings.paymentmethods}component={PaymentPage}/>
       <Stack.Screen name={strings.favstations}component={FavouriteStation}/>
-
+      <Stack.Screen name="WebMapSection"  component={WebMapSection}  />
     </Stack.Navigator>
   );
 };
@@ -87,7 +88,7 @@ const MapNav = () => {
   name={strings.map} 
   component={WebViewScreen} 
   initialParams={{ 
-    url: "https://evyaapp-web.vercel.app/map", 
+    url: "https://evyaweb.vercel.app/mapsearch", 
     title: "Route" 
   }} 
 />
