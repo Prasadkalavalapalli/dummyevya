@@ -46,7 +46,7 @@ interface LoginProps {
   navigation: any;
 }
 
-const Login: React.FC<LoginProps> = ({navigation}) => {
+const Login: React.FC<LoginProps> = ({navigation,route}) => {
   // Context for authentication
   const context = useContext(AppContext);
   if (!context) {
@@ -78,7 +78,21 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
   // Derived loading states
   const loadingOtp = loading && !otpSent;
   const loadingVerify = loading && otpSent;
+const { mobile: routeMobile, skipToOtp } = route?.params || {};
 
+useEffect(() => {
+  if (routeMobile && !mobile) {
+    const formattedMobile = `+91 ${routeMobile}`;
+    setMobile(formattedMobile);
+    
+    // Auto-send OTP if skipToOtp flag is set
+    if (skipToOtp) {
+      const phoneNo = routeMobile.replace(/\D/g, '').slice(-10);
+      dispatch(sendOtp(phoneNo));
+      dispatch(setMobileNumber(phoneNo));
+    }
+  }
+}, [routeMobile, skipToOtp]);
   /**
    * Handles successful OTP verification and user login
    */
@@ -131,10 +145,10 @@ const Login: React.FC<LoginProps> = ({navigation}) => {
    * Updates active screen when OTP is sent
    */
   useEffect(() => {
-    if (otpSent) {
-      setActive(1);
-    }
-  }, [otpSent]);
+  if (otpSent || skipToOtp) {
+    setActive(1);
+  }
+}, [otpSent, skipToOtp]);
 
   /**
    * Handles authentication errors from Redux

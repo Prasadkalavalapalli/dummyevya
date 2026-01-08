@@ -28,6 +28,20 @@ export interface Charger {
   stationId: string;
 }
 
+export interface LiveChargingData {
+  power: number;
+  percentage: number;
+  chargingTime: string;
+  totalTime: string;
+  cost: string;
+  totalCost: string;
+  units: number;
+  totalUnits: number;
+  speed: number;
+  transactionId?: string;
+  status: string;
+}
+
 export interface ChargingSession {
   isCharging: boolean;
   stationName: string;
@@ -48,9 +62,11 @@ export interface StartChargingInput {
 
 export interface ChargingContextProps {
   chargingSession: ChargingSession | null;
+  liveChargingData: LiveChargingData | null;
   isCharging: boolean;
   startCharging: (data: StartChargingInput) => Promise<void>;
   stopCharging: () => Promise<void>;
+  updateLiveChargingData: (data: LiveChargingData) => void;
   clearChargingSession: () => void;
   isLoading: boolean;
 }
@@ -67,6 +83,7 @@ const ChargingContext = createContext<ChargingContextProps | null>(null);
 
 export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [chargingSession, setChargingSession] = useState<ChargingSession | null>(null);
+  const [liveChargingData, setLiveChargingData] = useState<LiveChargingData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isCharging, setIsCharging] = useState(false);
   
@@ -104,6 +121,7 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           console.log('❌ Invalid session. Clearing.');
           await AsyncStorage.removeItem('chargingSession');
           setChargingSession(null);
+          setLiveChargingData(null);
           setIsCharging(false);
           setIsLoading(false);
           return;
@@ -117,6 +135,7 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           console.log('🗑 Session expired (24+ hours).');
           await AsyncStorage.removeItem('chargingSession');
           setChargingSession(null);
+          setLiveChargingData(null);
           setIsCharging(false);
         } else {
           setChargingSession(session);
@@ -127,6 +146,7 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         console.error('❌ Error loading session:', error);
         await AsyncStorage.removeItem('chargingSession');
         setChargingSession(null);
+        setLiveChargingData(null);
         setIsCharging(false);
       } finally {
         setIsLoading(false);
@@ -198,6 +218,7 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       // Clear session from state and storage
       setChargingSession(null);
+      setLiveChargingData(null);
       setIsCharging(false);
       await AsyncStorage.removeItem('chargingSession');
 
@@ -216,10 +237,17 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     }
   }, []);
 
+  // UPDATE LIVE CHARGING DATA -----------------------------------------
+  const updateLiveChargingData = useCallback((data: LiveChargingData) => {
+    console.log('📊 Updating live charging data:', data);
+    setLiveChargingData(data);
+  }, []);
+
   // CLEAR CHARGING SESSION --------------------------------------------
   const clearChargingSession = useCallback(() => {
     console.log('🧹 Manually clearing charging session');
     setChargingSession(null);
+    setLiveChargingData(null);
     setIsCharging(false);
     isStoppingRef.current = false;
     AsyncStorage.removeItem('chargingSession').catch(() => {
@@ -229,9 +257,11 @@ export const ChargingProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const value: ChargingContextProps = {
     chargingSession,
+    liveChargingData,
     isCharging,
     startCharging,
     stopCharging,
+    updateLiveChargingData,
     clearChargingSession,
     isLoading,
   };
@@ -250,3 +280,4 @@ export const useCharging = (): ChargingContextProps => {
   }
   return context;
 };
+

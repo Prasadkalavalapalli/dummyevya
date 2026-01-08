@@ -67,7 +67,7 @@ const BookingSuccessPopup = ({ visible, onClose, bookingData }) => {
 
             {/* Station Info */}
             <Text style={styles.stationName}>{stationName}</Text>
-            <Text style={styles.address}>{address}</Text>
+            <Text style={styles.address} numberOfLines={1}>{address}</Text>
 
             {/* Charger Details */}
             <View style={styles.chargerTable}>

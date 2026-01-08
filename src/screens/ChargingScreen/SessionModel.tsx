@@ -123,7 +123,7 @@ const SessionModel: React.FC<SessionModelProps> = ({
             {/* Location Details */}
             <View style={styles.locationContainer}>
               <Text style={styles.stationName}>{sessionData.stationName}</Text>
-              <Text style={styles.stationAddress}>{sessionData.stationAddress}</Text>
+              <Text style={styles.stationAddress}  numberOfLines={1}>{sessionData.stationAddress}</Text>
               <Text style={styles.stationProvider}>{sessionData.stationProvider}</Text>
             </View>
 

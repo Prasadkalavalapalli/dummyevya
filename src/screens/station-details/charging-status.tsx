@@ -1,4 +1,4 @@
-// charging-status.tsx
+
 import React, { useState, useEffect, useCallback, memo, useRef } from "react";
 import { 
   View, 

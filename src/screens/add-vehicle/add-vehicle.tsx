@@ -452,7 +452,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
                 onValueChange={setRc} 
               />
               <InputField 
-                label="Description" 
+                label="Nick Name" 
                 value={nickname} 
                 onValueChange={setNickname} 
                 placeholder="e.g., My Tesla Model 3" 

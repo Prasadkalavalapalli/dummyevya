@@ -1,4 +1,4 @@
-// Charging.tsx
+// Charging.tsx (with context update)
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Alert } from 'react-native';
 import { useNavigation, useRoute, NavigationProp } from '@react-navigation/native';
@@ -33,7 +33,13 @@ interface RouteParams {
 const Charging = () => {
   const route = useRoute();
   const navigation = useNavigation<NavigationProp<any>>();
-  const { chargingSession, stopCharging, startCharging, isLoading: contextLoading } = useCharging();
+  const { 
+    chargingSession, 
+    stopCharging, 
+    startCharging, 
+    isLoading: contextLoading,
+    updateLiveChargingData, // Get this from context
+  } = useCharging();
   
   const params = route.params as RouteParams || {};
   const { station, connector, transactionId, charger } = params;
@@ -49,7 +55,7 @@ const Charging = () => {
     totalUnits: 0,
     speed: 0,
     transactionId: transactionId,
-    status: 'Charging', // Default status until API responds
+    status: 'Charging',
   });
 
   const [isLoading, setIsLoading] = useState(false);
@@ -67,7 +73,6 @@ const Charging = () => {
         console.log("🚀 Initializing new charging session from params...");
         
         // Create connector object WITHOUT status from params
-        // We'll get the real status from meter values API
         const connectorWithoutStatus = {
           portId: connector.portId,
           slot: connector.slot,
@@ -76,7 +81,6 @@ const Charging = () => {
           capacity: connector.capacity,
           currentType: connector.currentType,
           price: connector.price,
-          // Do NOT include status field
         };
         
         await startCharging({
@@ -125,7 +129,6 @@ const Charging = () => {
       if (response.data) {
         const apiData = response.data;
         
-        // ✅ ONLY use status from API response
         const apiStatus = apiData.status || 'Charging';
         
         const updatedData: LiveChargingData = {
@@ -139,10 +142,13 @@ const Charging = () => {
           totalUnits: apiData.energyDelivered || 0,
           speed: apiData.power || apiData.chargingRate || 0,
           transactionId: apiData.transactionId || currentTransactionId,
-          status: apiStatus, // 👈 ONLY SOURCE OF TRUTH
+          status: apiStatus,
         };
 
         setLiveChargingData(updatedData);
+        
+        // ✅ CRITICAL: Update the context with live data
+        updateLiveChargingData(updatedData);
 
         // Auto-stop if charging is completed (based on API status)
         if (apiStatus === 'Completed' || apiStatus === 'Stopped' || apiStatus === 'Finishing') {
@@ -156,7 +162,7 @@ const Charging = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [transactionId, chargingSession]);
+  }, [transactionId, chargingSession, updateLiveChargingData]);
 
   /**
    * Sets up polling interval for live charging data updates
@@ -236,7 +242,7 @@ const Charging = () => {
   return (
     <RootScroll>
       <Header
-        onback={() =>navigation.navigate(strings.home)}
+        onback={() => navigation.navigate(strings.home)}
         active={1}
         onSkip={() => {}}
         skippable={false}
@@ -262,7 +268,7 @@ const Charging = () => {
         onChargingStarted={handleChargingStarted}
         onChargingStopped={handleChargingStopped}
         isLoading={isLoading}
-        status={liveChargingData.status} // 👈 Pass the status from API
+        status={liveChargingData.status}
         onRefreshData={fetchChargingData}
       />
     </RootScroll>

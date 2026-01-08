@@ -1,3 +1,4 @@
+// Home.tsx
 import RootScroll from '../../components/scroll-view';
 import Header from './header';
 import { useFocusEffect } from '@react-navigation/native';
@@ -7,7 +8,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import CarList from './car-info-list';
 import MapSection from './map-section';
 import { pallette } from '../../utils/pallette';
-import { StyleSheet, Text, View, Dimensions } from 'react-native'; // Added Dimensions
+import { StyleSheet, Text, View, Dimensions } from 'react-native';
 import { nav } from '../../helpers/common-functions';
 import strings from '../../utils/strings';
 import { useAppContext } from '../../contexts/app-context';
@@ -21,18 +22,48 @@ import { h } from '../../constants/dimensions';
 // Get screen dimensions
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
-// Memoize heavy components to prevent unnecessary re-renders
+// Helper functions
+const formatChargingTime = (timeString: string): string => {
+  if (!timeString) return '0:00';
+  
+  const parts = timeString.split(':');
+  if (parts.length === 3) {
+    const hours = parseInt(parts[0], 10);
+    const minutes = parts[1];
+    
+    if (hours === 0) {
+      return `${minutes} min`;
+    } else {
+      return `${hours}:${minutes}`;
+    }
+  }
+  
+  return timeString || '0:00';
+};
+
+const formatCurrency = (amount: string | number): string => {
+  const num = typeof amount === 'string' ? parseFloat(amount) : amount;
+  return `₹${num.toFixed(2)}`;
+};
+
+const formatDate = (): string => {
+  return new Date().toLocaleDateString('en-IN', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  });
+};
+
+// Memoize heavy components
 const MemoizedCarList = React.memo(CarList);
 const MemoizedMapSection = React.memo(MapSection);
 const MemoizedFilterTabs = React.memo(FilterTabs);
-// const MemoizedBanner = React.memo(null);
 
 const Home = ({ navigation }: any) => {
   const dispatch = useDispatch();
   const { contextState } = useAppContext();
   const { userId } = contextState;
-   const {chargingSession} = useCharging();
- 
+  const { chargingSession, liveChargingData } = useCharging(); // Get liveChargingData
 
   // Get data from Redux store
   const { vehicles, user, loading, userDataLoaded } = useSelector((state: any) => ({
@@ -52,8 +83,6 @@ const Home = ({ navigation }: any) => {
     }, [userId, user, dispatch])
   );
 
-  
- 
   // Show loading state if data is being fetched
   if (loading && !userDataLoaded) {
     return (
@@ -71,6 +100,12 @@ const Home = ({ navigation }: any) => {
     );
   }
 
+  // Determine if we should show the charging banner
+  const shouldShowChargingBanner = chargingSession && 
+    chargingSession.isCharging === true &&
+    liveChargingData?.status !== 'Completed' && 
+    liveChargingData?.status !== 'Stopped';
+
   return (
     <>
       <Header
@@ -84,28 +119,35 @@ const Home = ({ navigation }: any) => {
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
         >
-          <MemoizedCarList
-            vehicles={vehicles}
-            active={activevehicle}
-            setActive={setActivevehicle}
-            navigation={navigation}
-          />
-          {/* <MemoizedFilterTabs /> */}
-          {chargingSession ? (
+          {shouldShowChargingBanner ? (
             <OnGoingBooking
-              stationName={chargingSession?.stationName}
-              address={chargingSession?.siteAddress}
-              date={new Date().toLocaleDateString('en-US', { 
-                weekday: 'short', 
-                month: 'short', 
-                day: 'numeric' 
-              })}
-              timeSlot="Now - Ongoing"
+              stationName={chargingSession.stationName}
+              address={chargingSession.siteAddress}
+              date={formatDate()}
+              timeSlot={liveChargingData ? formatChargingTime(liveChargingData.chargingTime) : 'Now - Ongoing'}
               onNavigatePress={() => nav(navigation, strings.charging)}
               onBookingPress={() => nav(navigation, strings.charging)}
               show={true}
+              
+              // Pass live charging data
+              percentage={liveChargingData?.percentage || 0}
+              chargingTime={liveChargingData ? formatChargingTime(liveChargingData.chargingTime) : '0:00'}
+              cost={formatCurrency(liveChargingData?.cost || '0.00')}
+              units={liveChargingData?.units || 0}
+              status={liveChargingData?.status || 'Charging'}
+              
+              // Note: onRefreshData is not available here unless you expose it from context
+              // You can either add it to the context or leave it out
+              onRefreshData={undefined}
             />
-          ) : null}
+          ) : (
+            <MemoizedCarList
+              vehicles={vehicles}
+              active={activevehicle}
+              setActive={setActivevehicle}
+              navigation={navigation}
+            />
+          )}
 
         </RootScroll>
         {/* WebMapSection outside of ScrollView with fixed height */}
@@ -136,19 +178,19 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingBottom: 300, // Add padding to account for map height
+    paddingBottom: 300,
   },
- mapContainer: {
-  position: 'absolute',
-  bottom: 0,
-  left: 0,
-  right: 0,
-  height: h * 0.62, // Fixed height for the map
-  backgroundColor: '#fff',
-  margin: 12,
-  borderRadius: 25, // Add border radius here
-  overflow: 'hidden', // This is important to clip the child map to the rounded corners
-},
+  mapContainer: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: h * 0.62,
+    backgroundColor: '#fff',
+    margin: 12,
+    borderRadius: 25,
+    overflow: 'hidden',
+  },
 });
 
 export default Home;

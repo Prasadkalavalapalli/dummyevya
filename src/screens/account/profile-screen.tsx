@@ -179,25 +179,24 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
         deviceDetails: {},
       };
 
-      dispatch(registerUser(registerData))
-        .unwrap()
-        .then((response: any) => {
-          if (response.success) {
-            Toast.show({type: 'success', text1: 'Registration successful!'});
-            if (response.data?.userId) {
-              navigation.reset({
-                index: 0,
-                routes: [{ name: 'Home' }],
-              });
+      // Replace the registration success handler with:
+        dispatch(registerUser(registerData))
+          .unwrap()
+          .then((response: any) => {
+            if (response.success) {
+              Toast.show({type: 'success', text1: 'Registration successful!'});
+              
+              // Navigate to Login with skipToOtp flag
+              setTimeout(() => {
+                navigation.navigate('Login', { 
+                  mobile: cleanMobileNumber,
+                  skipToOtp: true
+                });
+              }, 1500);
             } else {
-               setTimeout(() => {
-              navigation.navigate('Login');
-            }, 2000); 
+              throw new Error(response || 'Registration failed');
             }
-          } else {
-            throw new Error(response || 'Registration failed');
-          }
-        })
+          })
         .catch((err: any) => {
           Toast.show({type: 'error', text1: err || 'Registration failed. Please try again.'});
         });

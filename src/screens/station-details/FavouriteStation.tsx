@@ -229,7 +229,7 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
   // Render favorite station item
   const renderFavoriteStation = ({ item }) => (
     <TouchableOpacity 
-      // onPress={() => handleStationCardPress(item)}
+      onPress={() => handleStationCardPress(item)}
       activeOpacity={0.8}
       style={styles.cardTouchable}
     >
@@ -238,7 +238,7 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
           {/* Station Image */}
           <Image
             source={item.siteImage 
-              ? { uri: item.siteImage } 
+              ? require('../../assets/images/franchises/f1.png')
               : require('../../assets/images/franchises/f1.png')
             } 
             style={styles.franchiseImage} 

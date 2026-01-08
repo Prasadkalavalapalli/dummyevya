@@ -83,7 +83,7 @@ const BookingSuccessPopup: React.FC<BookingSuccessPopupProps> = ({
             <View style={styles.divider} />
 
             {/* Station Details */}
-            <Text style={styles.stationName}>{stationName}</Text>
+            <Text style={styles.stationName} numberOfLines={1}>{stationName}</Text>
             <Text style={styles.address}>{address}</Text>
 
             {/* Charger Specifications */}

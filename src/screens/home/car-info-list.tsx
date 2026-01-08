@@ -3,7 +3,7 @@ import React, {useRef} from 'react';
 import CarInfo from './car-info';
 import {h, w} from '../../constants/dimensions';
 import {pallette} from '../../utils/pallette';
-import { nav } from '../../helpers/common-functions';
+import {nav} from '../../helpers/common-functions';
 import strings from '../../utils/strings';
 import {regular, semibold} from '../../utils/fonts';
 
@@ -39,10 +39,10 @@ const CarList = ({
   vehicles,
   active,
   setActive,
-  navigation
+  navigation,
 }: CarListProps) => {
   const flatListRef = useRef<FlatList>(null);
-  
+
   /**
    * Creates extended vehicles array with "Add Vehicle" card appended
    * @returns {Vehicle[]} Extended array including the add card
@@ -54,7 +54,7 @@ const CarList = ({
    * Scrolls back to first item before navigating for better UX
    */
   const handleAddVehicleNavigation = (): void => {
-    flatListRef.current?.scrollToIndex({ index: 0, animated: true });
+    flatListRef.current?.scrollToIndex({index: 0, animated: true});
     nav(navigation, strings.addvehicle, {from: 'vehicles'});
   };
 
@@ -74,19 +74,31 @@ const CarList = ({
    * @param {Object} param0 - Item and index from FlatList
    * @returns {JSX.Element} Vehicle card or add card component
    */
-  const renderVehicleItem = ({item, index}: {item: Vehicle; index: number}): JSX.Element => {
+  const renderVehicleItem = ({
+    item,
+    index,
+  }: {
+    item: Vehicle;
+    index: number;
+  }): JSX.Element => {
     if (item.isAddCard) {
       return (
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={handleAddVehicleNavigation}
-          style={styles.addCard}
-        >
-          <Text style={styles.addCardText}>+ Add Vehicle</Text>
-        </TouchableOpacity>
+        <View style={styles.itemWrapper}>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={handleAddVehicleNavigation}
+            style={styles.addCard}>
+            <Text style={styles.addCardText}>+ Add Vehicle</Text>
+          </TouchableOpacity>
+        </View>
       );
     }
-    return <CarInfo info={item} />;
+
+    return (
+      <View style={styles.itemWrapper}>
+        <CarInfo info={item} />
+      </View>
+    );
   };
 
   /**
@@ -102,7 +114,8 @@ const CarList = ({
             styles.indicator,
             {
               width: index === active ? w * 0.04 : 5,
-              backgroundColor: index === active ? pallette.primary : pallette.grey,
+              backgroundColor:
+                index === active ? pallette.primary : pallette.grey,
             },
           ]}
         />
@@ -124,6 +137,7 @@ const CarList = ({
         initialNumToRender={1}
         snapToAlignment="center"
         decelerationRate="fast"
+        contentContainerStyle={styles.listContent}
       />
 
       {renderPaginationIndicators()}
@@ -142,6 +156,19 @@ const styles = StyleSheet.create({
     borderRadius: 5,
     marginHorizontal: w * 0.01,
   },
+
+  /** ✅ FIX: Ensure paging & centering works correctly */
+  itemWrapper: {
+    width: w,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  /** ✅ FIX: Prevent cards from going behind absolute-positioned map */
+  listContent: {
+    paddingBottom: h * 0.65,
+  },
+
   addCard: {
     width: w * 0.4,
     height: h * 0.12,
@@ -152,7 +179,7 @@ const styles = StyleSheet.create({
     marginHorizontal: w * 0.05,
     borderRadius: 12,
     shadowColor: pallette.black,
-    shadowOffset: { width: 0, height: 2 },
+    shadowOffset: {width: 0, height: 2},
     shadowOpacity: 0.1,
     shadowRadius: 4,
     elevation: 3,
