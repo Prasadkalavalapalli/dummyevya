@@ -586,7 +586,7 @@ console.log(updatedPayload),console.log(response.data)
       const actualUnits = getActualUnits();
       const actualPercentage = getActualPercentage();
       const actualTime = getActualTime();
-const currentLocalTime = new Date();
+      const currentLocalTime = new Date();
     
     // Add 5 hours 30 minutes to convert to UTC
     const startTime = new Date(currentLocalTime.getTime() + (5 * 60 * 60 * 1000) + (30 * 60 * 1000));

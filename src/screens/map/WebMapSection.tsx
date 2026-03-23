@@ -6,7 +6,8 @@ const WebMapSection = () => {
   return (
     <View style={styles.container}>
       <WebView
-        source={{ uri:'https://evyaweb.vercel.app/mapsection'}}
+        // source={{ uri:'https://web.evyaa.com/mapsection'}}
+        source={{ uri:'http://192.168.144.1:3000/mapsection'}}
         style={styles.webview}
         javaScriptEnabled={true}
         domStorageEnabled={true}

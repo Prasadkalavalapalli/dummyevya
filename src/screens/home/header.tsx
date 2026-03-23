@@ -84,28 +84,28 @@ const Header = ({ franchises, profile }: HeaderProps) => {
                 error && styles.errorText,
                 loading && styles.loadingText,
               ]}
-              numberOfLines={1}
+              numberOfLines={2}
             >
               {loading ? 'Fetching location...' : error || fullLocation || displayLocation}
             </Text>
 
             {/* Expanded full address */}
-            {isExpanded && fullLocation && (
+            {/* {isExpanded && fullLocation && (
               <Text style={styles.fullLocationText}>
                 {fullLocation}
               </Text>
-            )}
+            )} */}
           </View>
 
           {/* Location status icons */}
-          {!loading && !error && fullLocation && (
+          {/* {!loading && !error && fullLocation && (
             <Ionicons
               name={isExpanded ? 'chevron-up' : 'chevron-down'}
               size={16}
               color={pallette.grey}
               style={styles.expandIcon}
             />
-          )}
+          )} */}
 
           {(error || loading) && (
             <Ionicons

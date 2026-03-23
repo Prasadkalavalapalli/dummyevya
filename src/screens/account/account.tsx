@@ -91,6 +91,14 @@ const AccountTabs: React.FC<AccountTabsProps> = ({ navigation }) => {
     },
     { 
       id: "7", 
+      title: "RFID", 
+      icon: "id-card", 
+      onPress: () => nav(navigation, strings.rfids), 
+      
+    },
+
+    { 
+      id: "7", 
       title: "Help Center", 
       icon: "headset", 
       onPress: () => nav(navigation, strings.help) 

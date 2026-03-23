@@ -164,9 +164,9 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
         .then((response: any) => {
           dispatch(getUserDetails(userId));
           Toast.show({type: 'success', text1: 'Profile updated successfully!'});
-           setTimeout(() => {
-              navigation.goBack();
-            }, 2000);
+          setTimeout(() => {
+            navigation.goBack();
+          }, 2000);
         })
         .catch((err: any) => {
           Toast.show({type: 'error', text1: err?.message || 'Profile update failed'});
@@ -179,24 +179,23 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
         deviceDetails: {},
       };
 
-      // Replace the registration success handler with:
-        dispatch(registerUser(registerData))
-          .unwrap()
-          .then((response: any) => {
-            if (response.success) {
-              Toast.show({type: 'success', text1: 'Registration successful!'});
-              
-              // Navigate to Login with skipToOtp flag
-              setTimeout(() => {
-                navigation.navigate('Login', { 
-                  mobile: cleanMobileNumber,
-                  skipToOtp: true
-                });
-              }, 1500);
-            } else {
-              throw new Error(response || 'Registration failed');
-            }
-          })
+      dispatch(registerUser(registerData))
+        .unwrap()
+        .then((response: any) => {
+          if (response.success) {
+            Toast.show({type: 'success', text1: 'Registration successful!'});
+
+            // Navigate to Login with skipToOtp flag
+            setTimeout(() => {
+              navigation.navigate('Login', {
+                mobile: cleanMobileNumber,
+                skipToOtp: true
+              });
+            }, 1500);
+          } else {
+            throw new Error(response || 'Registration failed');
+          }
+        })
         .catch((err: any) => {
           Toast.show({type: 'error', text1: err || 'Registration failed. Please try again.'});
         });
@@ -242,7 +241,7 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
           autoCapitalize="none"
           autoCorrect={false}
         />
-        
+
         <InputField
           label="Email"
           value={email}
@@ -252,8 +251,9 @@ const ProfileScreen: React.FC = ({navigation, route}: any) => {
           autoCapitalize="none"
           autoCorrect={false}
         />
-        
-        <InputField style={{color: pallette.grey,fontFamily: semibold,}}
+
+        <InputField
+          style={{color: pallette.grey, fontFamily: semibold}}
           label="Mobile"
           value={mobile}
           onValueChange={setMobile}

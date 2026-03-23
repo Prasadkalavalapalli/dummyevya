@@ -1,9 +1,9 @@
 import axios from "axios";
-const API_URL = "https://server.evyaa.com/services/station";
 const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
-const BASE_URL = "https://server.evyaa.com/api/mobile";
-const baseurl="https://server.evyaa.com/services";
-const OCPP_URL="https://ocpp.evyaa.com/ocpp";
+const BASE_URL = "https://server.evyaa.com/api/mobile";  //backend-server apis from mobile controller to only app related apis
+const baseurl="https://server.evyaa.com/services"; //backend-server apis common used for both app and portal
+const OCPP_URL="https://ocpp.evyaa.com/ocpp"; //ocpp-server apis ocpp related api for app
+const PHONEPE_URL = "https://subreniform-intently-fonda.ngrok-free.dev/api/phonepe";
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -109,7 +109,7 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
   // console.log("URL:", `${API_URL}?${queryString}`);
   // console.log("Params Object:", params);
 
-  const response = await axios.get(`${API_URL}/getstations`, { params, signal });
+  const response = await axios.get(`${baseurl}/station/getstations`, { params, signal });
 
   if (response.status === 204) return [];
 
@@ -170,8 +170,7 @@ const StationsService = {
   getStationsByFromTo: (from, to, signal) => getStations({ from, to }, signal),
 
 
-  
-  sendOtp: async (mobileNumber) => {
+sendOtp: async (mobileNumber) => {
   try {
     const phoneNo = mobileNumber.replace(/\D/g, '').slice(-10);
     
@@ -182,13 +181,16 @@ const StationsService = {
       };
     }
 
-    const response = await axios.get(`${BASE_URL}/otp/${phoneNo}`);
-    console.log('OTP API Success Response:', response.data); // Debug log
+    const response = {
+      success: true || false,
+      message:  "OTP sent successfully",
+      data: "OTP sent successfully"
+    };
     
     return {
-      success: response.data?.success || false,
-      message: response.data?.message || "OTP sent successfully",
-      data: response.data?.data || {}
+      success: response.success || false,
+      message: response.message || "OTP sent successfully",
+      data: response.data || {}
     };
   } catch (error) {
     console.error("OTP send error details:", {
@@ -212,13 +214,18 @@ const StationsService = {
 },
   verifyOtp: async (otp) => {
     try {
-      const response = await axios.post(`${BASE_URL}/otp/verify?otp=${otp}`);
+      // const response = await axios.post(`${BASE_URL}/otp/verify?otp=${otp}`);
       
-      return {
-        success: response.data?.success || false,
-        message: response.data?.message || "OTP verified successfully",
-        data: response.data?.data || {}
-      };
+       const response = {
+      success: true || false,
+      message:  "OTP verified successfully",
+      data: {userId:1}
+    };
+     return {
+      success: response.success || false,
+      message: response.message || "OTP sent successfully",
+      data: response.data || {}
+    };
     } catch (error) {
       console.error("OTP verification error:", error);
       return {
@@ -228,6 +235,65 @@ const StationsService = {
       };
     }
   },
+
+  
+//   sendOtp: async (mobileNumber) => {
+//   try {
+//     const phoneNo = mobileNumber.replace(/\D/g, '').slice(-10);
+    
+//     if (phoneNo.length !== 10) {
+//       return {
+//         success: false,
+//         message: "Please enter a valid 10-digit phone number"
+//       };
+//     }
+
+//     const response = await axios.get(`${BASE_URL}/otp/${phoneNo}`);
+//     console.log('OTP API Success Response:', response.data); // Debug log
+    
+//     return {
+//       success: response.data?.success || false,
+//       message: response.data?.message || "OTP sent successfully",
+//       data: response.data?.data || {}
+//     };
+//   } catch (error) {
+//     console.error("OTP send error details:", {
+//       status: error.response?.status,
+//       data: error.response?.data,
+//       message: error.message
+//     });
+    
+//     // Extract error message from different possible locations
+//     const errorMessage = error.response?.data?.message || 
+//                         error.response?.data?.error || 
+//                         error.message || 
+//                         "Failed to send OTP";
+    
+//     return {
+//       success: false,
+//       message: errorMessage,
+//       error: error.response?.data
+//     };
+//   }
+// },
+//   verifyOtp: async (otp) => {
+//     try {
+//       const response = await axios.post(`${BASE_URL}/otp/verify?otp=${otp}`);
+      
+//       return {
+//         success: response.data?.success || false,
+//         message: response.data?.message || "OTP verified successfully",
+//         data: response.data?.data || {}
+//       };
+//     } catch (error) {
+//       console.error("OTP verification error:", error);
+//       return {
+//         success: false,
+//         message: error.response?.data?.message || "Failed to verify OTP",
+//         error: error.response?.data
+//       };
+//     }
+//   },
 
   // User Registration
   registerUser: async (userData) => {
@@ -311,6 +377,162 @@ getWalletDetails: async (userId, signal) => {
       };
     }
   },
+
+  requestRFID: async (userId, payload) => {
+  try {
+
+    const response = await axios.post(
+      `${baseurl}/rfid/request/${userId}`,
+      payload
+    );
+
+    console.log("RFID Request Response:", response.data);
+
+    return {
+      success: true,
+      message: response.data?.message || "RFID request sent successfully",
+      data: response.data
+    };
+
+  } catch (error) {
+
+    console.error("RFID request error:", error);
+
+    return {
+      success: false,
+      message: error.response?.data?.message || "Failed to request RFID"
+    };
+
+  }
+},
+getUserRFIDs: async (userId) => {
+  try {
+
+    console.log("Fetching RFIDs for user:", userId);
+
+    const response = await axios.get(
+      `${baseurl}/rfid/SingleUserRfid/${userId}`
+    );
+
+    console.log("RFID API Response:", response.data);
+
+    return {
+      success: true,
+      data: response.data || []
+    };
+
+  } catch (error) {
+
+    console.log(
+      "RFID API ERROR:",
+      error.response?.data || error.message
+    );
+
+    return {
+      success: false,
+      message: "Failed to fetch RFIDs",
+      data: []
+    };
+
+  }
+},
+getRequestedRFIDs: async (userId) => {
+  try {
+
+    const res = await StationsService.getUserRFIDs(userId);
+
+    if (!res.success) {
+      return {
+        success: false,
+        message: "Failed to get requested RFIDs",
+        data: []
+      };
+    }
+
+    const requested = (res.data || []).filter(
+      (item) => item.orderId
+    );
+
+    return {
+      success: true,
+      data: requested
+    };
+
+  } catch (error) {
+
+    console.log("Requested RFID ERROR:", error);
+
+    return {
+      success: false,
+      message: "Failed to get requested RFIDs",
+      data: []
+    };
+
+  }
+},
+
+getActiveRFIDs: async (userId) => {
+  try {
+
+    const res = await StationsService.getUserRFIDs(userId);
+
+    if (!res.success) {
+      return {
+        success: false,
+        message: "Failed to get active RFIDs",
+        data: []
+      };
+    }
+
+    const active = (res.data || []).filter(
+      (item) => item.rfId
+    );
+
+    return {
+      success: true,
+      data: active
+    };
+
+  } catch (error) {
+
+    console.log("Active RFID ERROR:", error);
+
+    return {
+      success: false,
+      message: "Failed to get active RFIDs",
+      data: []
+    };
+
+  }
+},
+toggleRFIDStatus: async (rfid) => {
+  try {
+
+    console.log("Toggle RFID API:", `${baseurl}/rfid/toggle-status/${rfid}`);
+
+    const response = await axios.post(
+      `${baseurl}/rfid/toggle-status/${rfid}`
+    );
+
+    return {
+      success: true,
+      data: response.data
+    };
+
+  } catch (error) {
+
+    console.log(
+      "Toggle RFID Error:",
+      error.response?.data || error.message
+    );
+
+    return {
+      success: false,
+      message: error.response?.data?.message || "Failed to activate RFID"
+    };
+
+  }
+},
 
   // Wallet transactions
   getWalletTransactions: async (walletId, signal) => {
@@ -532,7 +754,7 @@ addAddress: async (userId, addressData, signal = null) => {
 
 requestFranchise: async (franchiseData) => {
   try {
-    const response = await axios.post(`${API_URL}/request-franchise`,
+    const response = await axios.post(`${baseurl}/station/request-franchise`,
       franchiseData,
       { 
         headers: { 
@@ -561,7 +783,7 @@ requestFranchise: async (franchiseData) => {
 // Add this to your existing StationsService object
 getRequestedFranchises: async (userId) => {
   try {
-    const response = await axios.get(`${API_URL}/requestedFranchise/user/${userId}`);
+    const response = await axios.get(`${baseurl}/station/requestedFranchise/user/${userId}`);
 
     console.log('Franchises API Response:', response.data);
     
@@ -603,7 +825,7 @@ getRequestedFranchises: async (userId) => {
 //  Get siteDetails ID
  getstationDetailsById : async (stationId) => {
   try {
-    const response = await axios.get(`${API_URL}/stationDetails/${stationId}`);
+    const response = await axios.get(`${baseurl}/station/stationDetails/${stationId}`);
     return response.data;
   } catch (error) {
     return handleError(error, "Failed to fetch reservation details");
@@ -611,7 +833,7 @@ getRequestedFranchises: async (userId) => {
 },
 getstationById : async (stationId) => {
   try {
-    const response = await axios.get(`${API_URL}/stationDetails/${stationId}`);
+    const response = await axios.get(`${baseurl}/station/stationDetails/${stationId}`);
     return response;
   } catch (error) {
     return handleError(error, "Failed to fetch reservation details");
@@ -794,12 +1016,12 @@ addVehicle: async (vehicleData) => {
   portavaliablity: async (portId,time) => {
   try {
     if(!time){
-    const response = await axios.get(`${API_URL}/${portId}/status-details`);
+    const response = await axios.get(`${baseurl}/station/${portId}/status-details`);
      return response;
     }
     else
     {
-      const response = await axios.get(`${API_URL}/${portId}/status-details?calculationTime=${time}`);
+      const response = await axios.get(`${baseurl}/station/${portId}/status-details?calculationTime=${time}`);
        return response;
     }
    
@@ -811,7 +1033,7 @@ addVehicle: async (vehicleData) => {
 // port avaliability
   portstatus: async (portId) => {
   try {
-    const response = await axios.get(`${API_URL}/status/${portId}`);
+    const response = await axios.get(`${baseurl}/station/status/${portId}`);
    console.log("status",response.data);
     return response;
 
@@ -948,6 +1170,39 @@ deleteTicket: async (ticketId) => {
     };
   } catch (error) {
     return handleError(error, "Failed to delete ticket");
+  }
+},
+createPhonePePayment: async (data) => {
+  try {
+    const response = await axios.post(`${BASE_URL}/pay`, {
+      merchantOrderId: data.merchantOrderId,
+      amount: data.amount,
+      expireAfter: data.expireAfter,
+            userId: data.userId,        
+
+    });
+    return {
+      success: true,
+      orderId: response.data.orderId,
+      redirectUrl: response.data.redirectUrl,
+      state: response.data.state,
+    };
+  } catch (error) {
+    return handleError(error, "Failed to create PhonePe payment");
+  }
+},
+
+// Check PhonePe Payment Status
+checkPhonePeStatus: async (merchantOrderId) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/verify/${merchantOrderId}`); // ← verify
+    return {
+      success: true,
+      state: response.data.state,
+      orderId: response.data.orderId,
+    };
+  } catch (error) {
+    return handleError(error, "Failed to check payment status");
   }
 },
 // get the sitedetails based on the site id

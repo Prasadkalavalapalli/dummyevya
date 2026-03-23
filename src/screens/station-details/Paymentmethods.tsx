@@ -14,6 +14,7 @@ import { adjust } from "../../helpers/common-functions";
 import Header from "../../components/header-with-skip";
 import strings from "../../utils/strings";
 import Icon from "react-native-vector-icons/FontAwesome5";
+import AlertMessage from '../../extra/alertmessage';
 
 // =============================================================================
 // MAIN COMPONENT: PAYMENT PAGE
@@ -25,6 +26,7 @@ const PaymentPage: React.FC = () => {
   // State management
   const [selectedMethod, setSelectedMethod] = useState<string>("wallet");
   const [walletBalance, setWalletBalance] = useState(0);
+    const [alertComponent, setAlertComponent] = useState<any>(null);
 
   /**
    * Mock wallet balance - replace with actual API call
@@ -88,6 +90,25 @@ const PaymentPage: React.FC = () => {
       );
     }
   };
+  const handleRFID = () => {
+
+  setAlertComponent(
+    <AlertMessage
+      message="Are you sure you want to request RFID?"
+      showConfirm={true}
+      onClose={(confirmed:any) => {
+
+        setAlertComponent(null);
+
+        if (confirmed) {
+          navigation.navigate(strings.rfid);
+        }
+
+      }}
+    />
+  );
+
+};
 
   /**
    * Handle proceed to payment
@@ -177,10 +198,15 @@ const PaymentPage: React.FC = () => {
                   <View style={styles.methodHeader}>
                     <Text style={styles.methodTitle}>{method.title}</Text>
                     {method.id === "wallet" && (
-                      <View style={styles.recommendedBadge}>
-                        <Text style={styles.recommendedText}>Recommended</Text>
-                      </View>
-                    )}
+  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+    <View style={styles.recommendedBadge}>
+      <Text style={styles.recommendedText}>Recommended</Text>
+    </View>
+    <TouchableOpacity style={styles.rfidButton} onPress={handleRFID}>
+      <Text style={styles.rfidText}>Request RFID</Text>
+    </TouchableOpacity>
+  </View>
+)}
                   </View>
                   <Text style={styles.methodDescription}>
                     {method.description}
@@ -256,6 +282,7 @@ const PaymentPage: React.FC = () => {
           <Icon name="chevron-right" size={adjust(16)} color={pallette.grey} />
         </TouchableOpacity>
       </ScrollView>
+       {alertComponent}
 
       {/* Proceed Button */}
       {/* <View style={styles.footer}>
@@ -387,15 +414,26 @@ const styles = StyleSheet.create({
     fontFamily: medium,
     marginRight: 8,
   },
+  rfidButton: {
+  backgroundColor: pallette.primary,
+  paddingHorizontal: 5,
+  paddingVertical: 2,
+  borderRadius: 5,
+},
+rfidText: {
+  color: pallette.white,
+  fontFamily: medium,
+  fontSize: adjust(10),
+},
   recommendedBadge: {
-    backgroundColor: pallette.primary,
+    backgroundColor: pallette.white,
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 12,
   },
   recommendedText: {
     fontSize: adjust(10),
-    color: pallette.white,
+    color: pallette.primary,
     fontFamily: medium,
   },
   methodDescription: {

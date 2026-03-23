@@ -7,6 +7,7 @@ import {
   SafeAreaView,
   StatusBar,
   ActivityIndicator,
+  Linking,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import RazorpayCheckout from 'react-native-razorpay';
@@ -19,7 +20,7 @@ import ErrorMessage from '../../extra/errormessages';
 
 
 // Your Razorpay key (test mode)
-const RAZORPAY_KEY_ID = 'rzp_test_z51wLt0JB2gGzV';
+// const RAZORPAY_KEY_ID = 'rzp_test_z51wLt0JB2gGzV';
 
 const AddMoney = () => {
   const navigation = useNavigation();
@@ -60,102 +61,118 @@ const AddMoney = () => {
   const getCurrentAmount = () => selectedAmount || parseInt(customAmount) || 0;
 
   /** 🔹 Initiate Razorpay payment */
-  const initiateRazorpayPayment = async (transactionData: any, amount: number) => {
-    return new Promise((resolve, reject) => {
-      const options = {
-        description: 'EVya Wallet Top-up',
-        image: require('../../assets/images/logo.png'),
-        currency: 'INR',
-        key: RAZORPAY_KEY_ID,
-        amount: (amount * 100).toString(), // Convert to paise
-        name: 'EVya',
-        order_id: transactionData.transactionId,
-        prefill: {
-          name: 'EVya User',
-        },
-        theme: { color: pallette.primary },
-        notes: {
-          description: `Wallet top-up of ₹${amount}`,
-          userId: userId?.toString(),
-          transactionId: transactionData.transactionId,
-        },
-        modal: {
-          ondismiss: () => reject(new Error('Payment cancelled by user')),
-        },
-      };
+  // const initiateRazorpayPayment = async (transactionData: any, amount: number) => {
+  //   return new Promise((resolve, reject) => {
+  //     const options = {
+  //       description: 'EVya Wallet Top-up',
+  //       image: require('../../assets/images/logo.png'),
+  //       currency: 'INR',
+  //       key: RAZORPAY_KEY_ID,
+  //       amount: (amount * 100).toString(), // Convert to paise
+  //       name: 'EVya',
+  //       order_id: transactionData.transactionId,
+  //       prefill: {
+  //         name: 'EVya User',
+  //       },
+  //       theme: { color: pallette.primary },
+  //       notes: {
+  //         description: `Wallet top-up of ₹${amount}`,
+  //         userId: userId?.toString(),
+  //         transactionId: transactionData.transactionId,
+  //       },
+  //       modal: {
+  //         ondismiss: () => reject(new Error('Payment cancelled by user')),
+  //       },
+  //     };
 
-      RazorpayCheckout.open(options)
-        .then((data: any) => {
-          resolve({
-            razorpay_payment_id: data.razorpay_payment_id,
-            razorpay_order_id: data.razorpay_order_id,
-            razorpay_signature: data.razorpay_signature,
-            transactionId: transactionData.transactionId,
-            amount: amount,
-          });
-        })
-        .catch((error: any) => {
-          if (error.error) {
-            const code = error.error.code;
-            const description = error.error.description || 'Payment failed';
-            if (code === 0) reject(new Error('Payment cancelled by user'));
-            else if (code === 1) reject(new Error('Network error: Please check your internet connection'));
-            else reject(new Error(description));
-          } else {
-            reject(new Error(error.description || 'Payment failed'));
-          }
-        });
-    });
-  };
+  //     RazorpayCheckout.open(options)
+  //       .then((data: any) => {
+  //         resolve({
+  //           razorpay_payment_id: data.razorpay_payment_id,
+  //           razorpay_order_id: data.razorpay_order_id,
+  //           razorpay_signature: data.razorpay_signature,
+  //           transactionId: transactionData.transactionId,
+  //           amount: amount,
+  //         });
+  //       })
+  //       .catch((error: any) => {
+  //         if (error.error) {
+  //           const code = error.error.code;
+  //           const description = error.error.description || 'Payment failed';
+  //           if (code === 0) reject(new Error('Payment cancelled by user'));
+  //           else if (code === 1) reject(new Error('Network error: Please check your internet connection'));
+  //           else reject(new Error(description));
+  //         } else {
+  //           reject(new Error(error.description || 'Payment failed'));
+  //         }
+  //       });
+  //   });
+  // };
 
   /** 🔹 Handle continue button click */
-  const handleContinue = async () => {
-    const amount = getCurrentAmount();
+ const handleContinue = async () => {
+  const amount = getCurrentAmount();
 
-    // Validation
-    if (amount < 50) {
-      setAlertMessage('Minimum top-up amount is ₹50');
-      setShowConfirm(false);
-      return;
+  if (amount < 50) {
+    setAlertMessage('Minimum top-up amount is ₹50');
+    setShowConfirm(false);
+    return;
+  }
+
+  if (amount > 100000) {
+    setAlertMessage('Maximum top-up amount is ₹1,00,000');
+    setShowConfirm(false);
+    return;
+  }
+
+  setIsProcessing(true);
+
+  try {
+    const merchantOrderId = 'TX' + Date.now();
+
+    const response = await StationsService.createPhonePePayment({
+      merchantOrderId: merchantOrderId,
+      amount: amount * 100,
+      expireAfter: 1200,
+        userId: userId,        
+
+    });
+
+    console.log('PhonePe Response:', response);
+
+    if (!response.success || !response.redirectUrl) {
+      throw new Error('Failed to initiate payment. Please try again.');
     }
 
-    if (amount > 100000) {
-      setAlertMessage('Maximum top-up amount is ₹1,00,000');
-      setShowConfirm(false);
-      return;
-    }
+    await Linking.openURL(response.redirectUrl);
 
-    setIsProcessing(true);
+    setTimeout(async () => {
+      try {
+        const statusResponse = await StationsService.checkPhonePeStatus(merchantOrderId);
+        console.log('Payment Status:', statusResponse.state);
 
-    try {
-      // Step 1: Create payment transaction on backend
-      const transactionData = await StationsService.createPaymentTransaction(userId, amount);
-      if (!transactionData.transactionId) throw new Error('No transaction ID received from server');
+        if (statusResponse.state === 'COMPLETED') {
+          setAlertMessage(`₹${amount} has been added to your wallet.`);
+          setShowConfirm(false);
+          navigation.navigate('Wallet', { refresh: true, timestamp: Date.now() });
 
-      // Step 2: Initiate Razorpay payment
-      const paymentData = await initiateRazorpayPayment(transactionData, amount);
-
-      // Step 3: Verify payment with backend
-      await StationsService.verifyPayment(paymentData);
-
-      // Step 4: Show success message
-      setAlertMessage(`₹${amount} has been added to your wallet.`);
-      setShowConfirm(false);
-    } catch (error: any) {
-      if (error.message === 'Payment cancelled by user') {
-        setErrorMessage('Payment cancelled by user.');
-      } else if (error.message.includes('Network error')) {
-        setErrorMessage('Network error. Please check your connection and try again.');
-      } else if (error.message.includes('verification')) {
-        setAlertMessage('Payment was successful but verification is pending. Please check your wallet later.');
-        setShowConfirm(false);
-      } else {
-        setErrorMessage(error.message || 'Something went wrong. Please try again.');
+        } else if (statusResponse.state === 'FAILED') {
+          setErrorMessage('Payment failed. Please try again.');
+        } else {
+          setAlertMessage('Payment is being processed. Please check your wallet in a few minutes.');
+          setShowConfirm(false);
+        }
+      } catch (err) {
+        setErrorMessage('Could not verify payment. Please check your wallet.');
       }
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+    }, 10000);
+
+  } catch (error: any) {
+    setErrorMessage(error.message || 'Something went wrong. Please try again.');
+  } finally {
+    setIsProcessing(false);
+  }
+};
 
   /** 🔹 Get display string for amount */
   const getDisplayAmount = () => {

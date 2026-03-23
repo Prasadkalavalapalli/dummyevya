@@ -296,12 +296,13 @@ const FavoriteStationsScreen = ({ navigation, route }) => {
       <Text style={styles.emptySubtext}>
         Add stations to your favorites for quick access
       </Text>
-      <TouchableOpacity 
+      {/* <TouchableOpacity 
         style={styles.browseButton}
         onPress={() => navigation.navigate('StationsList')}
+        
       >
         <Text style={styles.browseButtonText}>Browse Stations</Text>
-      </TouchableOpacity>
+      </TouchableOpacity> */}
     </View>
   );
 

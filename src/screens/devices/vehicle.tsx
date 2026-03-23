@@ -1,20 +1,37 @@
 import React from 'react';
-import { View, Text, StyleSheet, Image } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  ScrollView,
+  Dimensions,
+  Platform,
+} from 'react-native';
+
+import Header from '../../components/header-with-skip';
+import { useNavigation } from '@react-navigation/native';
+
 import { pallette, regular, semibold } from '../../utils/pallette';
 import { h, w } from '../../constants/dimensions';
 import { adjust } from '../../helpers/common-functions';
-import Header from '../../components/header-with-skip';
-import { useNavigation } from '@react-navigation/native';
 
 interface VehicleScreenProps {
   route: {
     params: {
       vehicle: {
-        model: string;
+        name: string;
+        image?: string;
         registrationNo: string;
-        battery?: string;
-        tracking?: string;
-        connectorType?: string;
+        vin?: string;
+        make?: string;
+        model?: string;
+        variant?: string;
+        chargerType?: string;
+        chargingOptions?: string;
+        batteryCapacity?: string;
+        range?: string;
+        power?: string;
       };
     };
   };
@@ -24,136 +41,351 @@ const VehicleScreen: React.FC<VehicleScreenProps> = ({ route }) => {
   const { vehicle } = route.params;
   const navigation = useNavigation();
 
+  const DetailRow = ({ label, value, isLast }: any) => (
+    <View style={[styles.row, !isLast && styles.rowBorder]}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowValue}>{value || '-'}</Text>
+    </View>
+  );
+
   return (
     <View style={styles.container}>
-      {/* Header Component */}
       <Header
-        onback={() => navigation.goBack()} // Back button functionality
-        active={1} // Indicates active header state (custom logic)
-        onSkip={() => {}} // Skip button callback, unused
-        skippable={false} // Disables skip
-        hastitle={true} // Show title
-        title="Vehicle Details" // Header title
+        onback={() => navigation.goBack()}
+        active={1}
+        onSkip={() => {}}
+        skippable={false}
+        hastitle={true}
+        title="Vehicle Details"
+        titleStyle={styles.headerTitle}
       />
 
-      {/* Vehicle Information */}
-      <Text style={styles.vehicleName}>{vehicle?.model}</Text>
-      <Text style={styles.vehicleNumber}>{vehicle?.registrationNo}</Text>
+      <ScrollView 
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={styles.scrollContent}
+      >
 
-      {/* Vehicle Image */}
-      <Image
-        source={require('../../assets/images/home/vehicle.png')}
-        style={styles.carImage}
-      />
-
-      {/* Battery & Remaining Distance Info */}
-      <View style={styles.infoRow}>
-        {/* Battery Card */}
-        <View style={[styles.card, styles.batteryCard]}>
-          <Image source={require('../../assets/images/home/battery.png')} style={styles.icon} />
-          <Text style={styles.label}>Battery Level</Text>
-          <Text style={styles.value}>{vehicle?.battery || '62%'}</Text>
-          <Text style={styles.subText}>80 kW</Text>
+        {/* Hero Image Section */}
+        <View style={styles.heroSection}>
+          <View style={styles.imageContainer}>
+            <Image
+              source={
+                vehicle?.image
+                  ? { uri: vehicle.image }
+                  : require('../../assets/images/home/vehicle.png')
+              }
+              style={styles.vehicleImage}
+            />
+          </View>
+          
+          <View style={styles.badgeContainer}>
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{vehicle?.model} </Text>
+            </View>
+          </View>
         </View>
 
-        {/* Remaining Distance Card */}
-        <View style={styles.card}>
-          <Image source={require('../../assets/images/home/track.png')} style={styles.icon} />
-          <Text style={styles.label}>Remaining</Text>
-          <Text style={styles.value}>{vehicle?.tracking || '155 km'}</Text>
-          <Text style={styles.subText}>~ 2h 15m</Text>
+        {/* Title Section */}
+        <View style={styles.titleSection}>
+          <Text style={styles.vehicleName}>{vehicle?.name}</Text>
+          <View style={styles.regContainer}>
+            <Text style={styles.regLabel}>Registration </Text>
+            <Text style={styles.regValue}>{vehicle?.registrationNo}</Text>
+          </View>
         </View>
-      </View>
 
-      {/* Connector Information */}
-      <View style={styles.connectorCard}>
-        <View style={styles.connectorTextBox}>
-          <Text style={styles.label}>Connector</Text>
-          <Text style={styles.value}>{vehicle?.connectorType || 'CCS2'}</Text>
-          <Text style={styles.subText}>Max. 120kW</Text>
+        {/* Stats Cards - Elegant Minimal */}
+        {/* <View style={styles.statsGrid}>
+          <View style={styles.statItem}>
+            <View style={styles.statIconWrapper}>
+              <Image
+                source={require('../../assets/images/home/battery.png')}
+                style={styles.statIcon}
+              />
+            </View>
+            <Text style={styles.statLabel}>Battery</Text>
+            <Text style={styles.statValue}>{vehicle?.batteryCapacity || '75 kWh'}</Text>
+          </View>
+
+          <View style={styles.statDivider} />
+
+          <View style={styles.statItem}>
+            <View style={styles.statIconWrapper}>
+              <Image
+                source={require('../../assets/images/home/track.png')}
+                style={styles.statIcon}
+              />
+            </View>
+            <Text style={styles.statLabel}>Range</Text>
+            <Text style={styles.statValue}>{vehicle?.range || '400 km'}</Text>
+          </View>
+        </View> */}
+
+        {/* Specifications Card - Premium */}
+        <View style={styles.premiumCard}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>Specifications</Text>
+            <View style={styles.cardHeaderLine} />
+          </View>
+
+          <DetailRow label="VIN Number" value={vehicle?.vin} />
+          <DetailRow label="Make" value={vehicle?.make} />
+          <DetailRow label="Model" value={vehicle?.model} />
+          <DetailRow label="Variant" value={vehicle?.variant} />
+          <DetailRow label="Power Output" value={vehicle?.power} />
+          <DetailRow label="Battery Capacity" value={vehicle?.batteryCapacity} />
+          <DetailRow label="Range (Full)" value={vehicle?.range} isLast />
         </View>
-        <Image
-          source={require('../../assets/images/devices/d3.png')}
-          style={styles.connectorIcon}
-        />
-      </View>
+
+        {/* Charging Card - Premium */}
+        <View style={styles.premiumCard}>
+          <View style={styles.cardHeader}>
+            <Text style={styles.cardTitle}>Charging</Text>
+            <View style={styles.cardHeaderLine} />
+          </View>
+
+          <DetailRow label="Charger Type" value={vehicle?.chargerType} />
+          <DetailRow label="Charging Options" value={vehicle?.chargingOptions} isLast />
+        </View>
+
+        {/* Elegant Footer */}
+        <View style={styles.footer}>
+          <View style={styles.footerDot} />
+          <Text style={styles.footerText}>Verified Vehicle</Text>
+          <View style={styles.footerDot} />
+        </View>
+
+      </ScrollView>
     </View>
   );
 };
 
 export default VehicleScreen;
 
-// -------------------------
-// Styles
-// -------------------------
+const { width } = Dimensions.get('window');
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: pallette.white,
-    padding: 10,
-    marginTop: 20,
+    backgroundColor: '#FFFFFF',
+    paddingTop:20,
   },
-
+  headerTitle: {
+    fontSize: adjust(18),
+    fontFamily: semibold,
+    color: '#000000',
+    letterSpacing: 0.5,
+  },
+  scrollContent: {
+    paddingBottom: 40,
+  },
+  heroSection: {
+    marginTop: 10,
+    marginBottom: 0,
+  },
+  imageContainer: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    backgroundColor: '#FAFAFA',
+    marginHorizontal: 20,
+    borderRadius: 24,
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.05,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 2,
+      },
+    }),
+  },
+  vehicleImage: {
+    width: width * 0.9,
+    height: h * 0.28,
+    resizeMode: 'contain',
+  },
+  badgeContainer: {
+    alignItems: 'center',
+    marginTop: -15,
+  },
+  badge: {
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 20,
+    paddingVertical: 8,
+    borderRadius: 30,
+    borderWidth: 1,
+    borderColor: '#EAEAEA',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.03,
+        shadowRadius: 4,
+      },
+      android: {
+        elevation: 1,
+      },
+    }),
+  },
+  badgeText: {
+    fontSize: adjust(12),
+    fontFamily: regular,
+    color: '#666666',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+  },
+  titleSection: {
+    paddingHorizontal: 24,
+    marginBottom: 24,
+  },
   vehicleName: {
+    fontSize: adjust(28),
+    fontFamily: semibold,
+    color: '#000000',
+    marginBottom: 8,
+    letterSpacing: -0.5,
+  },
+  regContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  regLabel: {
+    fontSize: adjust(14),
+    fontFamily: regular,
+    color: '#999999',
+    marginRight: 12,
+  },
+  regValue: {
     fontSize: adjust(16),
     fontFamily: semibold,
-    marginTop: 10,
-    color: pallette.black,
-    marginStart: 21,
+    color: '#000000',
+    letterSpacing: 0.5,
   },
-  vehicleNumber: {
-    fontSize: adjust(14),
-    color: pallette.grey,
-    fontFamily: regular,
-    marginStart: 21,
-  },
-  carImage: {
-    width: w * 0.8,
-    height: h * 0.25,
-    resizeMode: 'contain',
-    alignSelf: 'center',
-    marginVertical: 15,
-  },
-
-  infoRow: {
+  statsGrid: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
+    backgroundColor: '#FAFAFA',
+    marginHorizontal: 20,
+    borderRadius: 20,
+    padding: 20,
+    // marginBottom: 24,
+    borderWidth: 1,
+    borderColor: '#F0F0F0',
   },
-  card: {
+  statItem: {
     flex: 1,
-    backgroundColor: pallette.lightgrey,
-    margin: 5,
-    padding: 15,
-    borderRadius: 12,
     alignItems: 'center',
-    shadowColor: pallette.black,
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
   },
-  batteryCard: {
-    backgroundColor: '#DFF6E4', // Battery-specific background
+  statIconWrapper: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#FFFFFF',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#F0F0F0',
   },
-
-  connectorCard: {
+  statIcon: {
+    width: 24,
+    height: 24,
+    resizeMode: 'contain',
+    tintColor: '#000000',
+  },
+  statLabel: {
+    fontSize: adjust(12),
+    fontFamily: regular,
+    color: '#999999',
+    marginBottom: 4,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  statValue: {
+    fontSize: adjust(18),
+    fontFamily: semibold,
+    color: '#000000',
+  },
+  statDivider: {
+    width: 1,
+    backgroundColor: '#F0F0F0',
+    marginHorizontal: 20,
+  },
+  premiumCard: {
+    backgroundColor: '#FFFFFF',
+    marginHorizontal: 20,
+    marginBottom: 20,
+    borderRadius: 24,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: '#F0F0F0',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.02,
+        shadowRadius: 8,
+      },
+      android: {
+        elevation: 1,
+      },
+    }),
+  },
+  cardHeader: {
+    marginBottom: 20,
+  },
+  cardTitle: {
+    fontSize: adjust(18),
+    fontFamily: semibold,
+    color: '#000000',
+    marginBottom: 12,
+    letterSpacing: -0.3,
+  },
+  cardHeaderLine: {
+    width: 40,
+    height: 2,
+    backgroundColor: '#000000',
+    opacity: 0.1,
+  },
+  row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: pallette.lightgrey,
-    margin: 10,
-    padding: 15,
-    borderRadius: 12,
-    shadowColor: "#000",
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
+    paddingVertical: 14,
   },
-  connectorTextBox: { flex: 1, justifyContent: 'center' },
-  connectorIcon: { width: 70, height: 70, resizeMode: 'contain', marginLeft: 20 },
-
-  label: { fontSize: adjust(12), color: pallette.grey, fontFamily: regular },
-  value: { fontSize: adjust(16), fontFamily: semibold, marginVertical: 5, color: pallette.black },
-  subText: { fontSize: adjust(12), color: pallette.grey, fontFamily: regular },
-
-  icon: { width: 24, height: 24, resizeMode: 'contain', marginBottom: 8 },
+  rowBorder: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#F5F5F5',
+  },
+  rowLabel: {
+    fontSize: adjust(14),
+    fontFamily: regular,
+    color: '#666666',
+  },
+  rowValue: {
+    fontSize: adjust(14),
+    fontFamily: semibold,
+    color: '#000000',
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  footerDot: {
+    width: 3,
+    height: 3,
+    borderRadius: 1.5,
+    backgroundColor: '#CCCCCC',
+    marginHorizontal: 8,
+  },
+  footerText: {
+    fontSize: adjust(12),
+    fontFamily: regular,
+    color: '#999999',
+    letterSpacing: 0.5,
+  },
 });

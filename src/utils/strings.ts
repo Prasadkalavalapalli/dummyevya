@@ -44,7 +44,9 @@ const strings = {
     address: 'AddressScreen',
     addmoney:"AddMoney",
     paymentmethods:"PaymentPage",
-    favstations:"FavouriteStation"
+    favstations:"FavouriteStation",
+    rfid:"RFIDScreen",
+    rfids:"RFIDTabs"
 }
 
 export default strings;

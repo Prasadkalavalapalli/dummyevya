@@ -41,6 +41,10 @@ const CarList = ({
   setActive,
   navigation,
 }: CarListProps) => {
+  //vishal added
+   if (!vehicles || vehicles.length === 0) {
+    return null;
+  }
   const flatListRef = useRef<FlatList>(null);
 
   /**

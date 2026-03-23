@@ -9,7 +9,7 @@ import Ionicons from 'react-native-vector-icons/Ionicons';
 import StationsService from '../../axios/Apis';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAppContext } from '../../contexts/app-context';
-
+import AlertMessage from '../../extra/alertmessage';
 // Types
 export interface Transaction {
   id: string;
@@ -55,6 +55,7 @@ const WalletAndTransactions: React.FC<{ navigation: any; route: any }> = ({ navi
   const [refreshing, setRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const { contextState, } = useAppContext();
+  const [alertComponent, setAlertComponent] = useState<any>(null);
   const { userId } = contextState;
 console.log("transactions",transactions);
 
@@ -109,6 +110,26 @@ console.log("transactions",transactions);
     fetchData(true);
   };
 
+  //lavanya added
+const handleRFID = () => {
+
+  setAlertComponent(
+    <AlertMessage
+      message="Are you sure you want to request RFID?"
+      showConfirm={true}
+      onClose={(confirmed:any) => {
+
+        setAlertComponent(null);
+
+        if (confirmed) {
+          navigation.navigate(strings.rfid);
+        }
+
+      }}
+    />
+  );
+
+};
   const handleAddMoney = () => {
     navigation.navigate(strings.addmoney, { 
       onGoBack: () => fetchData()
@@ -130,7 +151,15 @@ console.log("transactions",transactions);
         style={styles.balanceGradient}
         colors={[pallette.l1, pallette.l2, pallette.l3, pallette.l4, pallette.l5]}>
         <View style={styles.balanceCard}>
-          <Text style={styles.balanceText}>Balance</Text>
+          <View style={styles.balanceHeader}>
+  <Text style={styles.balanceText}>Balance</Text>
+
+  <TouchableOpacity style={styles.rfidButton} onPress={handleRFID}>
+    <Text style={styles.rfidText}>Request RFID</Text>
+  </TouchableOpacity>
+</View>
+
+       
           <Text style={styles.amountText}>
             {walletData ? `₹ ${walletData.accountBalance.toFixed(2)}` : '₹ 0.00'}
           </Text>
@@ -189,6 +218,7 @@ console.log("transactions",transactions);
           }
         />
       )}
+      {alertComponent}
     </View>
   );
 };
@@ -342,6 +372,31 @@ const styles = StyleSheet.create({
     fontSize: 16, 
     fontFamily: semibold 
   },
+
+
+  //lavanya added
+  balanceHeader: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center'
+},
+
+rfidButton: {
+  backgroundColor: pallette.white,
+  paddingHorizontal: 12,
+  paddingVertical: 6,
+  borderRadius: 6
+},
+
+rfidText: {
+  color: pallette.primary,
+  fontSize: 12,
+  fontFamily: semibold
+},
+
+
+
+
   emptyText: { 
     fontSize: 16, 
     color: pallette.grey, 

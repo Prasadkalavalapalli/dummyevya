@@ -194,41 +194,75 @@ const Scan = () => {
   await callStationAPI(stationId, siteId, portId);
 };
 
- const callStationAPI = async (stationId: string, siteId: string, portId: string) => {
+
+// In your Scan screen's callStationAPI function
+const callStationAPI = async (stationId: string) => {
   try {
-    console.log('Calling API with stationId:', stationId);
-    
-    // Try with await and handle the promise properly
+    console.log("Calling API with stationId:", stationId);
+
     const response = await StationsService.getstationById(stationId);
-    //https://backend.chargeevya.com/?siteId=0&stationId=9&portId=0  this is the qr url remember this
-    console.log('API Response object:', response);
-    console.log('Response status:', response?.status);
-    console.log('Response data:', response?.data);
-    
-    if (response && response.data) {
-      const transformedData = transformStationData(response.data);
-      console.log('Transformed data:', transformedData);
-      
-      navigation.navigate(strings.hometab as never, {
-        screen: strings.stationdetails,
-        params: { 
-          station: transformedData,
-        },
-      } as never);
-    } else {
-      console.log('Response structure:', response);
-      throw new Error('INVALID Station Details');
+
+    console.log("FULL API RESPONSE:", JSON.stringify(response?.data, null, 2));
+
+    if (!response || !response.data) {
+      throw new Error("Invalid API response");
     }
 
+    const stationData = response.data;
+
+    // Transform the data to match what station details expects
+    const transformedData = {
+      siteId: stationData.site?.id || stationData.id,
+      siteName: stationData.site?.siteName || stationData.stationName || "Charging Station",
+      totalPorts: stationData.number_of_ports || 0,
+      availablePorts: 0,
+      totalStations: 1,
+      ownerOrgId: stationData.site?.ownerOrg || 0,
+      ownerId: stationData.site?.ownerId || 0,
+      locations: [
+        {
+          address: "--",
+          latitude: "--", 
+          longitude: "--"
+        }
+      ],
+      stations: [
+        {
+          stationId: stationData.id,
+          stationName: stationData.stationName,
+          status: stationData.stationStatus || "---",
+          "serial number": stationData.serialNo || "",
+          "current Type": stationData.current_type || "---",
+          "last heartbeat": stationData.lastHeartBeat || 0,
+          ports: (stationData.port || []).map((port: any) => ({
+            portId: port.id,
+            connectorId: port.connectorId,
+            connectorName: port.connectorName,
+            connectorType: port.connector_type,
+            powerType: port.power_type,
+            "power capacity": port.max_power_kW,
+            billingAmount: port.billingAmount,
+            "billing units": port.billingUnits,
+            statusNotifications: port.statusNotifcation || []
+          }))
+        }
+      ]
+    };
+
+    console.log("FINAL DATA SENT TO DETAILS:", transformedData);
+
+    // Navigate with the transformed data and screen parameter
+    navigation.navigate(strings.hometab as never, {
+      screen: strings.stationdetails,
+      params: { 
+        station: transformedData,
+        screen: "scan" // This indicates it came from scan
+      },
+    } as never);
+
   } catch (error: any) {
-    console.error('Full API Error:', error);
-    console.error('Error message:', error.message);
-    console.error('Error response:', error.response);
-    
-    throw new Error(
-      error?.message || 
-      `Failed to fetch station details for station ID: ${stationId}`
-    );
+    console.error("API Error:", error);
+    setErrorMessage(error?.message || "Failed to fetch station details");
   }
 };
 

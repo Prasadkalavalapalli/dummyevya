@@ -75,13 +75,22 @@ const Home = ({ navigation }: any) => {
 
   const [activevehicle, setActivevehicle] = useState(0);
 
+  // useFocusEffect(
+  //   useCallback(() => {
+  //     if (userId && (!user || Object.keys(user).length === 0)) {
+  //       dispatch(getUserDetails(userId));
+  //     }
+  //   }, [userId, user, dispatch])
+  // );
+
+  //vishal added
   useFocusEffect(
-    useCallback(() => {
-      if (userId && (!user || Object.keys(user).length === 0)) {
-        dispatch(getUserDetails(userId));
-      }
-    }, [userId, user, dispatch])
-  );
+  useCallback(() => {
+    if (userId && (!user || Object.keys(user).length === 0)) {
+      dispatch(getUserDetails(userId));
+    }
+  }, [userId])
+);
 
   // Show loading state if data is being fetched
   if (loading && !userDataLoaded) {
@@ -150,16 +159,30 @@ const Home = ({ navigation }: any) => {
           )}
 
         </RootScroll>
+
         {/* WebMapSection outside of ScrollView with fixed height */}
-        <View style={styles.mapContainer}>
+        {/* <View style={styles.mapContainer}>
            <WebMapSection />
-        </View>
+        </View> */}
+
+
+{/* vishal added  */}
+       <View
+  style={[
+    styles.mapContainer,
+    vehicles?.length === 0 && styles.fullMap
+  ]}
+>
+  <WebMapSection />
+</View>
       </View>
     </>
   );
 };
 
 const styles = StyleSheet.create({
+ 
+
   container: {
     flex: 1,
   },
@@ -191,6 +214,16 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     overflow: 'hidden',
   },
+  
+  //vishal added
+  fullMap: {
+  height: '96%',
+  margin: 12,
+  borderRadius: 24,
+  overflow: 'hidden',
+  backgroundColor: '#fff', 
+}
+
 });
 
 export default Home;

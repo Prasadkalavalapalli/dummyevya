@@ -16,12 +16,13 @@ import { adjust, nav } from '../../helpers/common-functions';
 import { regular, semibold } from '../../utils/fonts';
 import strings from '../../utils/strings';
 import { AppContext } from '../../contexts/app-context';
-import BackArrow from '../../extra/backarrow';
 import { useDispatch, useSelector } from 'react-redux';
 import { getUserDetails } from '../../redux/AuthSlice';
 import StationsService from '../../axios/Apis';
-import AlertMessage from '../../extra/alertmessage'; // Import your custom alert component
+import AlertMessage from '../../extra/alertmessage';
 import Toast from 'react-native-toast-message';
+import Header from '../../components/header-with-skip';
+
 // Reusable scroll wrapper component
 const RootScroll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollView}>
@@ -79,7 +80,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
   // State management
   const [active, setActive] = useState(from === 'vehicles' ? 1 : 0);
   const [title, setTitle] = useState('Add Vehicle');
-  
+
   // Vehicle form data
   const [rc, setRc] = useState('');
   const [vin, setVin] = useState('');
@@ -87,22 +88,25 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
   const [search, setSearch] = useState('');
   const [brand, setBrand] = useState<any>(null);
   const [model, setModel] = useState<any>(null);
+  const [variant, setVariant] = useState<any>(null);
   const [year, setYear] = useState<number | null>(null);
-  
+
   // Data lists
   const [brands, setBrands] = useState([]);
   const [filteredBrands, setFilteredBrands] = useState([]);
   const [models, setModels] = useState([]);
-  
+  const [variants, setVariants] = useState([]);
+
   // Loading states
   const [loadingModels, setLoadingModels] = useState(false);
   const [vinDecoding, setVinDecoding] = useState(false);
   const [loading, setLoading] = useState(false);
-  
+
   // UI states
   const [vinUsed, setVinUsed] = useState(false);
   const [showBatteryPopup, setShowBatteryPopup] = useState(false);
-  const [alertMessage, setAlertMessage] = useState(''); // For custom alert
+  const [alertMessage, setAlertMessage] = useState('');
+  const [showSkipConfirm, setShowSkipConfirm] = useState(false);
 
   // Fetch brands on component mount
   useEffect(() => {
@@ -120,6 +124,18 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
       setFilteredBrands(brands);
     }
   }, [search, brands]);
+
+  // Update title based on active step
+  useEffect(() => {
+    const titles = [
+      'Add Vehicle',
+      'Add Vehicle',
+      'Select Make',
+      'Select Model',
+      'Select Variant',
+    ];
+    setTitle(titles[active] || 'Add Vehicle');
+  }, [active]);
 
   /**
    * Fetch all available EV brands from API
@@ -144,16 +160,16 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
    */
   const decodeVin = async (vinNumber: string) => {
     if (vinNumber.length !== 17) return;
-    
+
     try {
       setVinDecoding(true);
       setLoadingModels(true);
-      
+
       const result = await StationsService.decodeVin(vinNumber);
-      
+
       if (result.success && result.data) {
         const { make, model: modelValue, year: yearValue } = result.data;
-        
+
         // Find matching brand
         if (make) {
           const foundBrand = brands.find((b: any) =>
@@ -163,7 +179,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
             setBrand(foundBrand);
             setModels(foundBrand.models || []);
           } else {
-            setBrand({ brandName: make });
+            setBrand({ brandName: make, models: [] });
           }
         }
 
@@ -174,7 +190,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
         setVinUsed(true);
         setAlertMessage('Vehicle details auto-filled from VIN');
       } else {
-        setAlertMessage(result.message);
+        setAlertMessage(result.message || 'Failed to decode VIN');
       }
     } catch (error) {
       setAlertMessage('Failed to decode VIN. Please try manual selection.');
@@ -187,25 +203,64 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
   /**
    * Navigate between form steps
    * @param {number} toIndex - Target step index
-   * @param {any} item - Selected item (brand or model)
+   * @param {any} item - Selected item (brand, model, or variant)
    */
   const handleContinue = (toIndex: number, item?: any) => {
     setActive(toIndex);
-    
-    // Update title based on current step
-    const titles = ['Add Vehicle', 'Add Vehicle', 'Select Make', 'Select Model'];
-    setTitle(titles[toIndex] || 'Add Vehicle');
 
     // Handle brand selection
     if (toIndex === 3 && item) {
       setBrand(item);
       setModel(null);
+      setVariant(null);
       setModels(item.models || []);
+      setVariants([]);
       setVinUsed(false);
     }
-    
+
     // Handle model selection
-    if (toIndex === 1 && item) setModel(item);
+    if (toIndex === 4 && item) {
+      setModel(item);
+      setVariant(null);
+      setVariants(item.variants || []);
+    }
+
+    // Handle variant selection
+    if (toIndex === 1 && item) {
+      setVariant(item);
+    }
+  };
+
+  /**
+   * Handle back button press based on current step
+   */
+  const handleBack = () => {
+    if (active > 1) {
+      // Go back to previous step
+      setActive(active - 1);
+      
+      // Clear relevant data when going back
+      if (active === 4) {
+        setVariant(null);
+        setVariants([]);
+      } else if (active === 3) {
+        setModel(null);
+        setModels([]);
+      }
+    } else if (from === 'login') {
+      // If coming from login and it's a new user, go to home
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: strings.app,
+            key: `home-${Date.now()}`,
+          },
+        ],
+      });
+    } else {
+      navigation.goBack();
+    }
   };
 
   /**
@@ -226,7 +281,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
 
     try {
       setLoading(true);
-      
+
       const vehicleData = {
         userId,
         connectorType: 'Type2',
@@ -234,43 +289,78 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
         description: nickname || '',
         make: brand?.brandName || '',
         model: model?.modelName || model?.model || '',
+        variant: variant?.variantName || '',
         year: year ? year.toString() : '',
         registrationNo: rc || '',
         vin: vin || '',
       };
 
       const result = await StationsService.addVehicle(vehicleData);
-      
+
       if (result.success) {
-        Toast.show({type: 'success', text1:'Vehicle Added Successfully'});
-        // setAlertMessage('Vehicle Added Successfully');
-        getVehicles();
+        Toast.show({ type: 'success', text1: 'Vehicle Added Successfully' });
+
+        // Refresh vehicles and navigate
+        await getVehicles();
       } else {
-        Toast.show({type: 'error', text1:result.message || 'Failed to add vehicle'});
-        // setAlertMessage(result.message || 'Failed to add vehicle');
+        Toast.show({ type: 'error', text1: result.message || 'Failed to add vehicle' });
       }
     } catch (error) {
-      Toast.show({type: 'error', text1:'Failed to add vehicle. Please try again.'});
-      // setAlertMessage('Failed to add vehicle. Please try again.');
+      Toast.show({ type: 'error', text1: 'Failed to add vehicle. Please try again.' });
     } finally {
       setLoading(false);
     }
   };
 
   /**
-   * Refresh vehicles list and navigate back
+   * Refresh vehicles list and navigate appropriately
    */
   const getVehicles = async () => {
     try {
       const userId = context?.contextState?.userId;
       if (!userId) return;
-      
+
       await dispatch(getUserDetails(userId));
-      
+
       // Navigate based on origin
-      from === 'vehicles' ? navigation.goBack() : nav(navigation, strings.app);
+      if (from === 'login') {
+        setTimeout(() => {
+          navigation.reset({
+            index: 0,
+            routes: [
+              {
+                name: strings.app,
+                key: `home-${Date.now()}`,
+              },
+            ],
+          });
+        }, 500);
+      } else if (from === 'vehicles') {
+        navigation.goBack();
+      } else {
+        nav(navigation, strings.app);
+      }
     } catch (error) {
       setAlertMessage('Failed to refresh vehicle list');
+    }
+  };
+
+  /**
+   * Handle skip button press
+   */
+  const handleSkip = () => {
+    if (from === 'login') {
+      setShowSkipConfirm(true);
+    } else {
+      navigation.reset({
+        index: 0,
+        routes: [
+          {
+            name: strings.app,
+            key: `home-${Date.now()}`,
+          },
+        ],
+      });
     }
   };
 
@@ -281,25 +371,15 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
     setVinUsed(false);
     setBrand(null);
     setModel(null);
+    setVariant(null);
     setYear(null);
     setAlertMessage('You can now manually select make and model');
   };
 
-  /**
-   * Handle alert close
-   * @param {boolean} confirmed - Whether OK was pressed
-   */
-  const handleAlertClose = (confirmed: boolean) => {
-    // If it's a success message and user pressed OK, refresh vehicles
-    if (alertMessage === 'Vehicle Added Successfully' && confirmed) {
-      getVehicles();
-    }
-    setAlertMessage(''); // Clear the message
-  };
-
   // Helper functions for display text
-  const getBrandName = () => vinUsed && brand ? brand.brandName : brand?.brandName || 'Select Make';
-  const getModelName = () => vinUsed && model ? model.modelName || model.model : model?.modelName || model?.model || 'Select Model';
+  const getBrandName = () => brand?.brandName || 'Select Make';
+  const getModelName = () => model?.modelName || model?.model || 'Select Model';
+  const getVariantName = () => variant?.variantName || 'Select Variant';
 
   // VIN Information Popup Component
   const BatteryPopup = () => (
@@ -332,17 +412,15 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
     <View style={styles.container}>
       {/* Sticky Header */}
       <View style={styles.stickyHeader}>
-        <BackArrow
-          onPress={() => {
-            if (active > 1) {
-              setActive(1);
-              setTitle('Add Vehicle');
-            } else {
-              navigation.goBack();
-            }
-          }}
-        />
-        <Text style={styles.stickyTitle}>{title}</Text>
+         <Header
+      onback={() => navigation.goBack()}
+      active={1}
+      onSkip={handleSkip}
+      skippable={route?.params?.from === 'login'}
+      hastitle={true}
+      title={title}
+      hasback={route?.params?.from !== 'login'}
+    />
       </View>
 
       {/* Scrollable Content */}
@@ -365,7 +443,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
           {active === 1 && (
             <>
               {/* VIN Input Field */}
-              <InputField 
+              <InputField
                 label="VIN Number"
                 value={vin}
                 placeholder="Enter 17-digit VIN"
@@ -377,7 +455,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
                 }}
                 onIconPress={() => setShowBatteryPopup(true)}
               />
-              
+
               {vinDecoding && (
                 <View style={styles.loaderContainer}>
                   <ActivityIndicator size="small" color={pallette.primary} />
@@ -399,10 +477,10 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
                 </TouchableOpacity>
               )}
 
-              {/* Make & Model Selection */}
+              {/* Make, Model & Variant Selection */}
               <View style={styles.inputContainer}>
                 <Text style={styles.label}>Select Make & Model</Text>
-                
+
                 {/* Brand Selection */}
                 <TouchableOpacity
                   onPress={() => handleContinue(2)}
@@ -410,7 +488,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
                   disabled={vinUsed}
                 >
                   <Text style={[
-                    styles.selectModelButtonText, 
+                    styles.selectModelButtonText,
                     !brand && { color: pallette.grey }
                   ]}>
                     {getBrandName()}
@@ -429,7 +507,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
                     disabled={vinUsed || !brand.models || brand.models.length === 0}
                   >
                     <Text style={[
-                      styles.selectModelButtonText, 
+                      styles.selectModelButtonText,
                       !model && { color: pallette.grey }
                     ]}>
                       {getModelName()}
@@ -437,8 +515,31 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
                     <Image
                       source={require('../../assets/images/icons/right.png')}
                       style={[
-                        styles.icon, 
+                        styles.icon,
                         (vinUsed || !brand.models || brand.models.length === 0) && { opacity: 0.3 }
+                      ]}
+                    />
+                  </TouchableOpacity>
+                )}
+
+                {/* Variant Selection */}
+                {model && (
+                  <TouchableOpacity
+                    onPress={() => handleContinue(4)}
+                    style={[styles.selectModelButton, { marginTop: 10 }]}
+                    disabled={vinUsed || !model.variants || model.variants.length === 0}
+                  >
+                    <Text style={[
+                      styles.selectModelButtonText,
+                      !variant && { color: pallette.grey }
+                    ]}>
+                      {getVariantName()}
+                    </Text>
+                    <Image
+                      source={require('../../assets/images/icons/right.png')}
+                      style={[
+                        styles.icon,
+                        (vinUsed || !model.variants || model.variants.length === 0) && { opacity: 0.3 }
                       ]}
                     />
                   </TouchableOpacity>
@@ -446,21 +547,21 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
               </View>
 
               {/* Additional Vehicle Details */}
-              <InputField 
-                label="Registration Number" 
-                value={rc} 
-                onValueChange={setRc} 
+              <InputField
+                label="Registration Number"
+                value={rc}
+                onValueChange={setRc}
               />
-              <InputField 
-                label="Nick Name" 
-                value={nickname} 
-                onValueChange={setNickname} 
-                placeholder="e.g., My Tesla Model 3" 
+              <InputField
+                label="Nick Name"
+                value={nickname}
+                onValueChange={setNickname}
+                placeholder="e.g., My Tesla Model 3"
               />
               <InputField
                 label="Year"
                 value={year ? year.toString() : ''}
-                onValueChange={(val) => setYear(Number(val) || null)}
+                onValueChange={(val) => setYear(val ? Number(val) : null)}
                 placeholder="Enter Year"
               />
             </>
@@ -472,73 +573,105 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
               <TextInput
                 placeholder="Search for make"
                 placeholderTextColor={pallette.grey}
-                style={styles.input}
+                style={[styles.input, { marginBottom: 15 }]}
                 value={search}
                 onChangeText={setSearch}
               />
-              {filteredBrands.map((Item: any, index: number) => (
-                <View key={index} style={styles.inputContainer}>
-                  <TouchableOpacity 
-                    onPress={() => handleContinue(3, Item)} 
-                    style={styles.selectModelButton}
-                  >
-                    <Text style={styles.selectModelButtonText}>{Item?.brandName}</Text>
-                    <Image 
-                      source={require('../../assets/images/icons/right.png')} 
-                      style={styles.icon} 
-                    />
-                  </TouchableOpacity>
-                </View>
+              {filteredBrands.map((item: any, index: number) => (
+                <TouchableOpacity
+                  key={index}
+                  onPress={() => handleContinue(3, item)}
+                  style={[styles.selectModelButton, { marginBottom: 10 }]}
+                >
+                  <Text style={styles.selectModelButtonText}>{item?.brandName}</Text>
+                  <Image
+                    source={require('../../assets/images/icons/right.png')}
+                    style={styles.icon}
+                  />
+                </TouchableOpacity>
               ))}
+              {filteredBrands.length === 0 && (
+                <Text style={styles.noModelsText}>No brands found</Text>
+              )}
             </>
           )}
 
           {/* Model Selection Screen */}
           {active === 3 && (
             <>
-              <Text style={[styles.label, { marginBottom: 10 }]}>
+              <Text style={[styles.label, { marginBottom: 15 }]}>
                 Select a model for {brand?.brandName}
               </Text>
-              
+
               {loadingModels ? (
                 <View style={styles.loaderContainer}>
                   <ActivityIndicator size="small" color={pallette.primary} />
                   <Text style={styles.loaderText}>Loading models...</Text>
                 </View>
               ) : (
-                models.map((Item: any, index: number) => (
-                  <View key={index} style={styles.inputContainer}>
-                    <TouchableOpacity 
-                      onPress={() => handleContinue(1, Item)} 
-                      style={styles.selectModelButton}
-                    >
-                      <Text style={styles.selectModelButtonText}>
-                        {Item?.model || Item?.modelName}
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                models.map((item: any, index: number) => (
+                  <TouchableOpacity
+                    key={index}
+                    onPress={() => handleContinue(4, item)}
+                    style={[styles.selectModelButton, { marginBottom: 10 }]}
+                  >
+                    <Text style={styles.selectModelButtonText}>
+                      {item?.model || item?.modelName}
+                    </Text>
+                    <Image
+                      source={require('../../assets/images/icons/right.png')}
+                      style={styles.icon}
+                    />
+                  </TouchableOpacity>
                 ))
               )}
-              
-              {models.length === 0 && (
-                <Text style={[styles.selectModelButtonText, styles.noModelsText]}>
+
+              {models.length === 0 && !loadingModels && (
+                <Text style={styles.noModelsText}>
                   No models available for this brand
                 </Text>
               )}
             </>
           )}
 
+          {/* Variant Selection Screen */}
+          {active === 4 && (
+            <>
+              <Text style={[styles.label, { marginBottom: 15 }]}>
+                Select a variant for {model?.modelName || model?.model}
+              </Text>
+
+              {variants.map((item: any, index: number) => (
+                <TouchableOpacity
+                  key={index}
+                  onPress={() => handleContinue(1, item)}
+                  style={[styles.selectModelButton, { marginBottom: 10 }]}
+                >
+                  <Text style={styles.selectModelButtonText}>
+                    {item?.variantName}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+
+              {variants.length === 0 && (
+                <Text style={styles.noModelsText}>
+                  No variants available for this model
+                </Text>
+              )}
+            </>
+          )}
+
           {/* Action Button */}
-          {active !== 2 && active !== 3 && (
+          {active !== 2 && active !== 3 && active !== 4 && (
             <TouchableOpacity
               disabled={(active === 1 && (!brand || !model || !year)) || loading}
               onPress={() => active === 0 ? handleContinue(1) : addVehicle()}
               style={[
-                styles.otpButton, 
-                { 
+                styles.otpButton,
+                {
                   backgroundColor: (active === 1 && (!brand || !model || !year)) || loading
-                    ? pallette.mediumgrey 
-                    : pallette.primary 
+                    ? pallette.mediumgrey
+                    : pallette.primary
                 }
               ]}
             >
@@ -554,188 +687,271 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
         </View>
       </RootScroll>
 
+      {/* Skip Confirmation Modal */}
+      <Modal
+        visible={showSkipConfirm}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setShowSkipConfirm(false)}
+      >
+        <View style={styles.popupContainer}>
+          <View style={[styles.popupContent, { padding: 20 }]}>
+            <Text style={[styles.popupTitle, { fontSize: adjust(16) }]}>
+              Skip Adding Vehicle?
+            </Text>
+            <Text style={styles.confirmText}>
+              You can always add your vehicle later from your profile.
+            </Text>
+            <View style={styles.confirmButtonRow}>
+              <TouchableOpacity
+                style={[styles.confirmButton, styles.cancelButton]}
+                onPress={() => setShowSkipConfirm(false)}
+              >
+                <Text style={styles.cancelButtonText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.confirmButton, styles.skipButton]}
+                onPress={() => {
+                  setShowSkipConfirm(false);
+                  navigation.reset({
+                    index: 0,
+                    routes: [
+                      {
+                        name: strings.app,
+                        key: `home-${Date.now()}`,
+                      },
+                    ],
+                  });
+                }}
+              >
+                <Text style={styles.skipButtonText}>Skip</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Custom Alert Message */}
       <AlertMessage
         message={alertMessage}
-        onClose={handleAlertClose}
-        showConfirm={alertMessage === 'Vehicle Added Successfully'}
+        onClose={() => setAlertMessage('')}
+        showConfirm={alertMessage === 'Vehicle details auto-filled from VIN'}
       />
     </View>
   );
 };
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    backgroundColor: pallette.white 
+  container: {
+    flex: 1,
+    backgroundColor: pallette.white
   },
-  scrollView: { 
-    backgroundColor: pallette.white 
+  scrollView: {
+    backgroundColor: pallette.white
   },
-  content: { 
-    padding: 20, 
-    backgroundColor: pallette.white, 
-    minHeight: h 
+  content: {
+    padding: 20,
+    backgroundColor: pallette.white,
+    minHeight: h
   },
-  title: { 
-    fontSize: adjust(30), 
-    color: pallette.black, 
-    fontFamily: semibold, 
-    textAlign: 'center' 
+  title: {
+    fontSize: adjust(30),
+    color: pallette.black,
+    fontFamily: semibold,
+    textAlign: 'center'
   },
-  avatar: { 
-    width: w * 0.5, 
-    height: h * 0.5, 
-    alignSelf: 'center', 
-    resizeMode: 'contain' 
+  avatar: {
+    width: w * 0.5,
+    height: h * 0.5,
+    alignSelf: 'center',
+    resizeMode: 'contain'
   },
-  otpButton: { 
-    height: h * 0.065, 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    borderRadius: w * 0.04, 
-    marginVertical: h * 0.02 
+  otpButton: {
+    height: h * 0.065,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: w * 0.04,
+    marginVertical: h * 0.02
   },
-  otpButtonText: { 
-    color: pallette.white, 
-    fontSize: adjust(12), 
-    fontFamily: regular 
+  otpButtonText: {
+    color: pallette.white,
+    fontSize: adjust(12),
+    fontFamily: regular
   },
-  inputContainer: { 
-    marginVertical: h * 0.015, 
-    backgroundColor: pallette.white 
+  inputContainer: {
+    marginVertical: h * 0.015,
+    backgroundColor: pallette.white
   },
-  label: { 
-    color: pallette.black, 
-    fontSize: adjust(12), 
-    fontFamily: semibold, 
-    marginBottom: 5 
+  label: {
+    color: pallette.black,
+    fontSize: adjust(12),
+    fontFamily: semibold,
+    marginBottom: 5
   },
-  input: { 
-    height: h * 0.06, 
-    paddingVertical: h * 0.01, 
-    paddingHorizontal: w * 0.04, 
-    borderRadius: w * 0.04, 
-    color: pallette.black, 
-    fontSize: adjust(14), 
-    fontFamily: regular, 
-    borderWidth: 1, 
-    borderColor: pallette.lightgrey, 
-    backgroundColor: pallette.lightgrey 
+  input: {
+    height: h * 0.06,
+    paddingVertical: h * 0.01,
+    paddingHorizontal: w * 0.04,
+    borderRadius: w * 0.04,
+    color: pallette.black,
+    fontSize: adjust(14),
+    fontFamily: regular,
+    borderWidth: 1,
+    borderColor: pallette.lightgrey,
+    backgroundColor: pallette.lightgrey
   },
-  row: { 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    backgroundColor: pallette.white 
+  row: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: pallette.white
   },
-  icon: { 
-    height: h * 0.02, 
-    width: h * 0.02, 
-    resizeMode: 'contain', 
-    tintColor: pallette.grey 
+  icon: {
+    height: h * 0.02,
+    width: h * 0.02,
+    resizeMode: 'contain',
+    tintColor: pallette.grey
   },
-  selectModelButton: { 
-    height: h * 0.065, 
-    flexDirection: 'row', 
-    justifyContent: 'space-between', 
-    alignItems: 'center', 
-    borderRadius: w * 0.04, 
-    backgroundColor: pallette.lightgrey, 
-    paddingHorizontal: w * 0.04, 
-    borderWidth: 1, 
-    borderColor: pallette.lightgrey 
+  selectModelButton: {
+    height: h * 0.065,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderRadius: w * 0.04,
+    backgroundColor: pallette.lightgrey,
+    paddingHorizontal: w * 0.04,
+    borderWidth: 1,
+    borderColor: pallette.lightgrey
   },
-  selectModelButtonText: { 
-    color: pallette.black, 
-    fontSize: adjust(12), 
-    fontFamily: regular 
+  selectModelButtonText: {
+    color: pallette.black,
+    fontSize: adjust(12),
+    fontFamily: regular
   },
-  manualSelectionButton: { 
-    padding: 10, 
-    backgroundColor: pallette.lightgrey, 
-    borderRadius: 5, 
-    marginBottom: 15, 
-    alignItems: 'center', 
-    borderWidth: 1, 
-    borderColor: pallette.lightgrey 
+  manualSelectionButton: {
+    padding: 10,
+    backgroundColor: pallette.lightgrey,
+    borderRadius: 5,
+    marginBottom: 15,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: pallette.lightgrey
   },
-  manualSelectionText: { 
-    color: pallette.primary, 
-    fontSize: adjust(12), 
-    fontFamily: regular 
+  manualSelectionText: {
+    color: pallette.primary,
+    fontSize: adjust(12),
+    fontFamily: regular
   },
-  loaderContainer: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    marginTop: 10, 
-    backgroundColor: pallette.white 
+  loaderContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+    marginBottom: 15,
+    backgroundColor: pallette.white
   },
-  loaderText: { 
-    marginLeft: 10, 
-    color: pallette.grey, 
-    fontSize: adjust(12), 
-    fontFamily: regular 
+  loaderText: {
+    marginLeft: 10,
+    color: pallette.grey,
+    fontSize: adjust(12),
+    fontFamily: regular
   },
   noModelsText: {
-    textAlign: 'center', 
-    marginTop: 20 
+    textAlign: 'center',
+    marginTop: 20,
+    color: pallette.grey,
+    fontSize: adjust(14),
+    fontFamily: regular
   },
-  popupContainer: { 
-    flex: 1, 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    backgroundColor: 'rgba(0, 0, 0, 0.5)', 
-    padding: 20 
+  popupContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    padding: 20
   },
-  popupContent: { 
-    backgroundColor: 'white', 
-    borderRadius: 15, 
-    padding: 20, 
-    alignItems: 'center', 
-    width: '90%', 
-    maxWidth: 400 
+  popupContent: {
+    backgroundColor: 'white',
+    borderRadius: 15,
+    padding: 20,
+    alignItems: 'center',
+    width: '90%',
+    maxWidth: 400
   },
-  popupTitle: { 
-    fontSize: adjust(18), 
-    fontFamily: semibold, 
-    color: pallette.black, 
-    marginBottom: 15, 
-    textAlign: 'center' 
+  popupTitle: {
+    fontSize: adjust(18),
+    fontFamily: semibold,
+    color: pallette.black,
+    marginBottom: 15,
+    textAlign: 'center'
   },
-  batteryImage: { 
-    width: 320, 
-    height: 420, 
-    marginVertical: 10 
+  batteryImage: {
+    width: 320,
+    height: 420,
+    marginVertical: 10
   },
-  popupButton: { 
-    backgroundColor: pallette.primary, 
-    paddingVertical: 12, 
-    paddingHorizontal: 30, 
-    borderRadius: 25, 
-    marginTop: 10 
+  popupButton: {
+    backgroundColor: pallette.primary,
+    paddingVertical: 12,
+    paddingHorizontal: 30,
+    borderRadius: 25,
+    marginTop: 10
   },
-  popupButtonText: { 
-    color: 'white', 
-    fontSize: adjust(14), 
-    fontFamily: semibold 
+  popupButtonText: {
+    color: 'white',
+    fontSize: adjust(14),
+    fontFamily: semibold
   },
-  stickyHeader: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingHorizontal: 16, 
-    paddingVertical: 10, 
-    backgroundColor: pallette.white, 
-    borderBottomWidth: 1, 
-    borderBottomColor: pallette.lightgrey, 
-    zIndex: 10 
+  stickyHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: pallette.white,
+    paddingTop: 24,
+    paddingHorizontal: 16,
+    paddingVertical: 0,
+    borderBottomWidth: 1,
+    borderBottomColor: pallette.lightgrey,
   },
-  stickyTitle: { 
-    fontSize: adjust(20), 
-    fontFamily: semibold, 
-    color: pallette.black, 
-    marginLeft: 10 
+  stickyTitle: {
+    fontSize: adjust(20),
+    fontFamily: semibold,
+    color: pallette.black,
+    marginLeft: 10
+  },
+  confirmText: {
+    fontSize: adjust(14),
+    fontFamily: regular,
+    color: pallette.grey,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  confirmButtonRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    width: '100%',
+  },
+  confirmButton: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginHorizontal: 5,
+  },
+  cancelButton: {
+    backgroundColor: pallette.lightgrey,
+  },
+  cancelButtonText: {
+    color: pallette.black,
+    fontFamily: semibold,
+    fontSize: adjust(14),
+  },
+  skipButton: {
+    backgroundColor: pallette.primary,
+  },
+  skipButtonText: {
+    color: pallette.white,
+    fontFamily: semibold,
+    fontSize: adjust(14),
   },
 });
 
-export default AddVehicleScreen;
+export default AddVehicleScreen; 

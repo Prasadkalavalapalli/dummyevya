@@ -43,6 +43,8 @@ import { useCharging } from '../contexts/ChargingContext';
 import PaymentPage from '../screens/station-details/Paymentmethods';
 import FavouriteStation from '../screens/station-details/FavouriteStation';
 import WebMapSection from '../screens/map/WebMapSection';
+import RFIDScreen from '../screens/wallet/RFIDScreen';
+import RFIDTabs from '../screens/account/rfid/RFIDTabs';
 // import BookingSuccessPopup from '../screens/station-details/BookingSuccessPopup';
 
 const Stack = createNativeStackNavigator();
@@ -78,6 +80,8 @@ const HomeNav = () => {
       <Stack.Screen name={strings.paymentmethods}component={PaymentPage}/>
       <Stack.Screen name={strings.favstations}component={FavouriteStation}/>
       <Stack.Screen name="WebMapSection"  component={WebMapSection}  />
+      <Stack.Screen name={strings.rfid}component={RFIDScreen}/>
+      <Stack.Screen name={strings.rfids}component={RFIDTabs}/>
     </Stack.Navigator>
   );
 };
@@ -88,7 +92,7 @@ const MapNav = () => {
   name={strings.map} 
   component={WebViewScreen} 
   initialParams={{ 
-    url: "https://evyaweb.vercel.app/mapsearch", 
+    url: "https://web.evyaa.com/mapsearch", 
     title: "Route" 
   }} 
 />
@@ -111,6 +115,7 @@ const WalletNav = () => {
       <Stack.Screen name={strings.wallet} component={Wallet} />
       <Stack.Screen name={strings.recenttransactions} component={RecentTransactions} />
       <Stack.Screen name={strings.addmoney} component={AddMoney}/>
+      <Stack.Screen name={strings.rfid}component={RFIDScreen}/>
     </Stack.Navigator>
   );
 };

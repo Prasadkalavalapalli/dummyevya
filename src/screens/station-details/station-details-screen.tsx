@@ -256,11 +256,12 @@ const ContactSection: React.FC<ContactSectionProps> = ({ station }) => {
         <View style={styles.contactText}>
           <Text style={styles.contactLabel}>Contact Details</Text>
           <Text style={styles.contactValue}>
-            {contactData.managerPhone || "Not available"}
+            {contactData.managerName || "Not available"}
           </Text>
           <Text style={styles.contactValue}>
-            {contactData.managerEmail || "Not available"}
+            {contactData.managerPhone || "Not available"}
           </Text>
+          
         </View>
       </View>
     </View>
@@ -357,34 +358,45 @@ console.log(response.data);
       }))
     };
   };
-
+// In your Station Details screen
 useEffect(() => {
   const loadStationData = async () => {
     try {
+      // Check if we have station data from params
       if (route.params?.station) {
         const stationData = typeof route.params.station === "string"
           ? JSON.parse(route.params.station)
           : route.params.station;
         
-        const stationId = stationData.siteId;
-        console.log('stationId', stationId);
+        console.log('Received station data:', stationData);
         
-        if (stationId) {
-          const res = await StationsService.stationById(stationId);
-          
-          // Handle array response - take first element if it's an array
-          const stationResult = Array.isArray(res.data) && res.data.length > 0 
-            ? res.data[0]  // Take the first station from array
-            : res.data;     // Use as is if not an array
-          
-          console.log('Fetched station data:', stationResult);
-          setStation(stationResult);
+        // Check if this came from scan screen
+        const fromScan = route.params?.screen === 'scan';
+        
+        if (fromScan) {
+          // Data from scan screen is already transformed and complete
+          setStation(stationData);
         } else {
-          // Use the stationData directly if no stationId
-          const stationResult = Array.isArray(stationData) && stationData.length > 0 
-            ? stationData[0]
-            : stationData;
-          setStation(stationResult);
+          // Data from other screens might need additional fetching
+          const siteId = stationData.siteId;
+          
+          if (siteId) {
+            const res = await StationsService.stationById(siteId);
+            
+            // Handle array response - take first element if it's an array
+            const stationResult = Array.isArray(res.data) && res.data.length > 0 
+              ? res.data[0]
+              : res.data;
+            
+            console.log('Fetched station data:', stationResult);
+            setStation(stationResult);
+          } else {
+            // Use the stationData directly if no siteId
+            const stationResult = Array.isArray(stationData) && stationData.length > 0 
+              ? stationData[0]
+              : stationData;
+            setStation(stationResult);
+          }
         }
       }
     } catch (error) {
@@ -395,7 +407,8 @@ useEffect(() => {
 
   loadStationData();
 }, [route.params]);
-  useEffect(() => {
+
+useEffect(() => {
     if (station && !selectedCharger) {
       const transformed = transformStationData(station);
       if (transformed && transformed.chargers.length > 0) {
@@ -772,10 +785,11 @@ useEffect(() => {
                 if (isConnectorAvailableForConnect) {
                   navigation.navigate(strings.checkin, { 
                     station: transformedStation, 
-                    connector: selectedConnector,
+                    connector: selectedConnector,    
                     Charger: selectedCharger,
                     button:'pay & charge',
                   });
+                  
                 }
               }}
               disabled={!isConnectorAvailableForConnect}

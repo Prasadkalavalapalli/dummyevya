@@ -22,6 +22,7 @@ const linking = {
             screens: {
               [strings.bookcharger]: "booking", 
               [strings.stationdetails]:"stationdetails"// maps to booking screen
+              
             },
           },
         },
