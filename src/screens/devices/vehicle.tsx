@@ -15,6 +15,7 @@ import { useNavigation } from '@react-navigation/native';
 import { pallette, regular, semibold } from '../../utils/pallette';
 import { h, w } from '../../constants/dimensions';
 import { adjust } from '../../helpers/common-functions';
+import { bold } from '../../utils/fonts';
 
 interface VehicleScreenProps {
   route: {
@@ -39,6 +40,7 @@ interface VehicleScreenProps {
 
 const VehicleScreen: React.FC<VehicleScreenProps> = ({ route }) => {
   const { vehicle } = route.params;
+  console.log(vehicle)
   const navigation = useNavigation();
 
   const DetailRow = ({ label, value, isLast }: any) => (
@@ -48,7 +50,7 @@ const VehicleScreen: React.FC<VehicleScreenProps> = ({ route }) => {
     </View>
   );
 
-  return (
+ return (
     <View style={styles.container}>
       <Header
         onback={() => navigation.goBack()}
@@ -60,12 +62,11 @@ const VehicleScreen: React.FC<VehicleScreenProps> = ({ route }) => {
         titleStyle={styles.headerTitle}
       />
 
-      <ScrollView 
+      <ScrollView
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
       >
-
-        {/* Hero Image Section */}
+        {/* 🔥 Image Section */}
         <View style={styles.heroSection}>
           <View style={styles.imageContainer}>
             <Image
@@ -77,84 +78,101 @@ const VehicleScreen: React.FC<VehicleScreenProps> = ({ route }) => {
               style={styles.vehicleImage}
             />
           </View>
-          
+
           <View style={styles.badgeContainer}>
             <View style={styles.badge}>
-              <Text style={styles.badgeText}>{vehicle?.model} </Text>
+              <Text style={styles.badgeText}>
+                {vehicle?.description || '--'}
+              </Text>
             </View>
           </View>
         </View>
 
-        {/* Title Section */}
+        {/* 🔥 Title Section */}
         <View style={styles.titleSection}>
-          <Text style={styles.vehicleName}>{vehicle?.name}</Text>
-          <View style={styles.regContainer}>
-            <Text style={styles.regLabel}>Registration </Text>
-            <Text style={styles.regValue}>{vehicle?.registrationNo}</Text>
-          </View>
+          <Text style={styles.vehicleName}>
+            {vehicle?.make} {vehicle?.model}
+          </Text>
+
+          {/* <View style={styles.regContainer}>
+            <Text style={styles.regLabel}>Registration</Text>
+            <Text style={styles.regValue}>
+              {vehicle?.registrationNo || '--'}
+            </Text>
+          </View> */}
         </View>
 
-        {/* Stats Cards - Elegant Minimal */}
-        {/* <View style={styles.statsGrid}>
-          <View style={styles.statItem}>
-            <View style={styles.statIconWrapper}>
-              <Image
-                source={require('../../assets/images/home/battery.png')}
-                style={styles.statIcon}
-              />
-            </View>
-            <Text style={styles.statLabel}>Battery</Text>
-            <Text style={styles.statValue}>{vehicle?.batteryCapacity || '75 kWh'}</Text>
-          </View>
-
-          <View style={styles.statDivider} />
-
-          <View style={styles.statItem}>
-            <View style={styles.statIconWrapper}>
-              <Image
-                source={require('../../assets/images/home/track.png')}
-                style={styles.statIcon}
-              />
-            </View>
-            <Text style={styles.statLabel}>Range</Text>
-            <Text style={styles.statValue}>{vehicle?.range || '400 km'}</Text>
-          </View>
-        </View> */}
-
-        {/* Specifications Card - Premium */}
+        {/* 🔥 Specifications */}
         <View style={styles.premiumCard}>
           <View style={styles.cardHeader}>
             <Text style={styles.cardTitle}>Specifications</Text>
             <View style={styles.cardHeaderLine} />
           </View>
 
-          <DetailRow label="VIN Number" value={vehicle?.vin} />
-          <DetailRow label="Make" value={vehicle?.make} />
-          <DetailRow label="Model" value={vehicle?.model} />
-          <DetailRow label="Variant" value={vehicle?.variant} />
-          <DetailRow label="Power Output" value={vehicle?.power} />
-          <DetailRow label="Battery Capacity" value={vehicle?.batteryCapacity} />
-          <DetailRow label="Range (Full)" value={vehicle?.range} isLast />
+          <DetailRow label="VIN Number" value={vehicle?.vin || "--"} />
+
+           <DetailRow label="Registration" value={vehicle?.registrationNo || '--'}/>
+
+          <DetailRow
+            label="Charger Type"
+            value={vehicle?.variant?.chargerType || vehicle?.connectorType || "--"}
+          />
+
+         <DetailRow
+  label="Charging Options"
+  value={
+    (vehicle?.variant?.chargingOptions || "--").length > 25
+      ? (vehicle?.variant?.chargingOptions || "--").substring(0, 15) + "..."
+      : (vehicle?.variant?.chargingOptions || "--")
+  }
+/>
+
+          <DetailRow
+            label="Battery Capacity"
+            value={
+              vehicle?.variant?.batterycapacity
+                ? `${vehicle.variant.batterycapacity} kWh`
+                : "--"
+            }
+          />
+
+          <DetailRow
+            label="Power Output"
+            value={vehicle?.variant?.power || "--"}
+          />
+
+          <DetailRow
+            label="Range (Full)"
+            value={
+              vehicle?.variant?.rangeKm
+                ? `${vehicle.variant.rangeKm} km`
+                : "--"
+            }
+            isLast
+          />
         </View>
 
-        {/* Charging Card - Premium */}
+        {/* 🔥 Other Details */}
         <View style={styles.premiumCard}>
           <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Charging</Text>
+            <Text style={styles.cardTitle}>Other Details</Text>
             <View style={styles.cardHeaderLine} />
           </View>
 
-          <DetailRow label="Charger Type" value={vehicle?.chargerType} />
-          <DetailRow label="Charging Options" value={vehicle?.chargingOptions} isLast />
+          <DetailRow label="Make" value={vehicle?.make || "--"} />
+          <DetailRow label="Model" value={vehicle?.model || "--"} />
+          <DetailRow
+            label="Variant"
+            value={vehicle?.variant?.variantName || "--"}
+          />
         </View>
 
-        {/* Elegant Footer */}
+        {/* 🔥 Footer */}
         <View style={styles.footer}>
           <View style={styles.footerDot} />
           <Text style={styles.footerText}>Verified Vehicle</Text>
           <View style={styles.footerDot} />
         </View>
-
       </ScrollView>
     </View>
   );
@@ -242,8 +260,9 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   vehicleName: {
-    fontSize: adjust(28),
-    fontFamily: semibold,
+    fontSize: adjust(20),
+    textAlign:'center',
+    fontFamily: bold,
     color: '#000000',
     marginBottom: 8,
     letterSpacing: -0.5,
@@ -251,6 +270,7 @@ const styles = StyleSheet.create({
   regContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    marginTop:10,
   },
   regLabel: {
     fontSize: adjust(14),

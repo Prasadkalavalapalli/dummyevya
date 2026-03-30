@@ -53,6 +53,7 @@ const CarList = ({
    */
   const extendedVehicles = [...vehicles, {isAddCard: true}];
 
+  console.log("vehicles",vehicles)
   /**
    * Handles navigation to add vehicle screen with scroll reset
    * Scrolls back to first item before navigating for better UX

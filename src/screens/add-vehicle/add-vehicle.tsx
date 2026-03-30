@@ -9,6 +9,7 @@ import {
   ScrollView,
   ActivityIndicator,
   Modal,
+  KeyboardAvoidingView,
 } from 'react-native';
 import { h, w } from '../../constants/dimensions';
 import { pallette } from '../../utils/pallette';
@@ -22,7 +23,7 @@ import StationsService from '../../axios/Apis';
 import AlertMessage from '../../extra/alertmessage';
 import Toast from 'react-native-toast-message';
 import Header from '../../components/header-with-skip';
-
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 // Reusable scroll wrapper component
 const RootScroll: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <ScrollView showsVerticalScrollIndicator={false} style={styles.scrollView}>
@@ -38,6 +39,8 @@ interface InputProps {
   hasicon?: boolean;
   onValueChange: (val: string) => void;
   onIconPress?: () => void;
+  autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'; // ✅ add this
+   keyboardType?: 'default' | 'numeric'; // ✅ add this
 }
 
 const InputField: React.FC<InputProps> = ({
@@ -47,6 +50,8 @@ const InputField: React.FC<InputProps> = ({
   hasicon,
   onValueChange,
   onIconPress,
+  autoCapitalize = 'none', // default
+ keyboardType,
 }) => (
   <View style={styles.inputContainer}>
     <View style={styles.row}>
@@ -60,11 +65,14 @@ const InputField: React.FC<InputProps> = ({
         </TouchableOpacity>
       )}
     </View>
+
     <TextInput
       placeholder={placeholder || label}
       placeholderTextColor={pallette.grey}
       style={styles.input}
       value={value}
+      autoCapitalize={autoCapitalize}  // ✅ APPLY HERE
+      keyboardType={keyboardType}
       onChangeText={onValueChange}
     />
   </View>
@@ -96,7 +104,6 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
   const [filteredBrands, setFilteredBrands] = useState([]);
   const [models, setModels] = useState([]);
   const [variants, setVariants] = useState([]);
-
   // Loading states
   const [loadingModels, setLoadingModels] = useState(false);
   const [vinDecoding, setVinDecoding] = useState(false);
@@ -289,12 +296,13 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
         description: nickname || '',
         make: brand?.brandName || '',
         model: model?.modelName || model?.model || '',
-        variant: variant?.variantName || '',
+        variantId: variant?.id || '',
         year: year ? year.toString() : '',
         registrationNo: rc || '',
         vin: vin || '',
       };
 
+     
       const result = await StationsService.addVehicle(vehicleData);
 
       if (result.success) {
@@ -407,6 +415,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
       </View>
     </Modal>
   );
+  
 
   return (
     <View style={styles.container}>
@@ -423,6 +432,10 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
     />
       </View>
 
+<KeyboardAwareScrollView
+  enableOnAndroid={true}
+  extraScrollHeight={20}
+>
       {/* Scrollable Content */}
       <RootScroll>
         <View style={styles.content}>
@@ -446,7 +459,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
               <InputField
                 label="VIN Number"
                 value={vin}
-                placeholder="Enter 17-digit VIN"
+                placeholder="Enter 17-digit VIN (optional)"
                 hasicon={true}
                 onValueChange={(val) => {
                   setVin(val);
@@ -550,11 +563,13 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
               <InputField
                 label="Registration Number"
                 value={rc}
+                autoCapitalize="characters"
                 onValueChange={setRc}
               />
               <InputField
                 label="Nick Name"
                 value={nickname}
+                autoCapitalize="characters"
                 onValueChange={setNickname}
                 placeholder="e.g., My Tesla Model 3"
               />
@@ -563,6 +578,8 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
                 value={year ? year.toString() : ''}
                 onValueChange={(val) => setYear(val ? Number(val) : null)}
                 placeholder="Enter Year"
+                keyboardType="numeric"
+                
               />
             </>
           )}
@@ -686,7 +703,7 @@ const AddVehicleScreen: React.FC<any> = ({ navigation, route }) => {
           )}
         </View>
       </RootScroll>
-
+</KeyboardAwareScrollView>
       {/* Skip Confirmation Modal */}
       <Modal
         visible={showSkipConfirm}

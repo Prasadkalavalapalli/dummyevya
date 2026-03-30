@@ -6,8 +6,7 @@ const WebMapSection = () => {
   return (
     <View style={styles.container}>
       <WebView
-        // source={{ uri:'https://web.evyaa.com/mapsection'}}
-        source={{ uri:'http://192.168.144.1:3000/mapsection'}}
+        source={{ uri:'https://web.evyaa.com/mapsection'}}
         style={styles.webview}
         javaScriptEnabled={true}
         domStorageEnabled={true}

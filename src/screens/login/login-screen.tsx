@@ -18,9 +18,10 @@ import {semibold, regular, medium} from '../../utils/fonts';
 import {AppContext} from '../../contexts/app-context';
 import strings from '../../utils/strings';
 import Toast from 'react-native-toast-message';
+import NeedHelpPopup from '../../extra/NeedHelpScreen' 
 import { 
   sendOtp, 
-  verifyOtp,
+  verifyOtp, 
   setMobileNumber, 
   setTimer, 
   clearError, 
@@ -28,8 +29,8 @@ import {
   getUserDetails 
 } from '../../redux/AuthSlice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Button } from 'react-native-paper';
 
-// Define RootState type based on your store structure
 interface RootState {
   auth: {
     mobileNumber: string;
@@ -39,7 +40,6 @@ interface RootState {
     otpVerified: boolean;
     userId: string | null;
     error: string | null;
-    user: any;
   };
 }
 
@@ -57,15 +57,14 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
 
   // Redux state and dispatch
   const dispatch = useDispatch();
-  const {
+  const { 
     mobileNumber,
-    timer,
-    loading,
-    otpSent,
-    otpVerified,
+    timer, 
+    loading, 
+    otpSent, 
+    otpVerified, 
     userId,
-    error,
-    user
+    error 
   } = useSelector((state: RootState) => state.auth);
 
   // Local state management
@@ -76,26 +75,26 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
   const [disabled, setDisabled] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [otpErrorMsg, setOtpErrorMsg] = useState<string>('');
+  const [showHelp, setShowHelp] = useState(false);
 
   // Derived loading states
   const loadingOtp = loading && !otpSent;
   const loadingVerify = loading && otpSent;
-  const { mobile: routeMobile, skipToOtp } = route?.params || {};
+const { mobile: routeMobile, skipToOtp } = route?.params || {};
 
-  useEffect(() => {
-    if (routeMobile && !mobile) {
-      const formattedMobile = `+91 ${routeMobile}`;
-      setMobile(formattedMobile);
-
-      // Auto-send OTP if skipToOtp flag is set
-      if (skipToOtp) {
-        const phoneNo = routeMobile.replace(/\D/g, '').slice(-10);
-        dispatch(sendOtp(phoneNo));
-        dispatch(setMobileNumber(phoneNo));
-      }
+useEffect(() => {
+  if (routeMobile && !mobile) {
+    const formattedMobile = `+91 ${routeMobile}`;
+    setMobile(formattedMobile);
+    
+    // Auto-send OTP if skipToOtp flag is set
+    if (skipToOtp) {
+      const phoneNo = routeMobile.replace(/\D/g, '').slice(-10);
+      dispatch(sendOtp(phoneNo));
+      dispatch(setMobileNumber(phoneNo));
     }
-  }, [routeMobile, skipToOtp]);
-
+  }
+}, [routeMobile, skipToOtp]);
   /**
    * Handles successful OTP verification and user login
    */
@@ -107,47 +106,29 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
           const userIdString = userId.toString();
           await AsyncStorage.setItem(ID, userIdString);
           const loginSuccess = await login(userIdString);
-
+          
           if (loginSuccess) {
-            // Fetch user details to check if they have vehicles
-            const userDetails = await dispatch(getUserDetails(userId)).unwrap();
-            console.log(userDetails);
+            // Fetch user details and show success message
+            dispatch(getUserDetails(userId));
+            
             Toast.show({
               type: 'success',
               text1: 'Login Successful',
               text2: 'You have successfully logged in.',
             });
 
-            setTimeout(() => {
-              // Check if user has any vehicles
-              if (userDetails?.vehicles && userDetails.vehicles.length > 0) {
-                // Existing user with vehicles - go to home
-                navigation.reset({
-                  index: 0,
-                  routes: [
-                    {
-                      name: strings.app,
-                      key: `home-${Date.now()}`,
-                    },
-                  ],
-                });
-              } else {
-                   // New user or user with no vehicles - go to Add Vehicle screen
-                  navigation.navigate(strings.addvehicle,{from: 'login',newUser: true})
-//                 navigation.reset({
-//                   index: 0,
-//                   routes: [
-//                     {
-//                       name: 'AddVehicle',
-//                       params: {
-//                         from: 'login',
-//                         newUser: true
-//                       },
-//                     },
-//                   ],
-//                 });
-              }
-            }, 500);
+             setTimeout(() => {
+          // Navigate to main app screen
+            navigation.reset({
+              index: 0,
+              routes: [
+                {
+                  name: strings.app,
+                  key: `home-${Date.now()}`,
+                },
+              ],
+            });},500)
+            
           }
         } catch (err) {
           Toast.show({
@@ -166,10 +147,10 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
    * Updates active screen when OTP is sent
    */
   useEffect(() => {
-    if (otpSent || skipToOtp) {
-      setActive(1);
-    }
-  }, [otpSent, skipToOtp]);
+  if (otpSent || skipToOtp) {
+    setActive(1);
+  }
+}, [otpSent, skipToOtp]);
 
   /**
    * Handles authentication errors from Redux
@@ -272,15 +253,7 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
     }
 
     setOtpErrorMsg('');
-  try {
-    // Make sure we're sending just the OTP string
-    await dispatch(verifyOtp(otpValue)).unwrap();
-  } catch (error) {
-    console.log('OTP Verification Failed:', error);
-    // Clear OTP fields on error
-    setOtp(Array(4).fill(''));
-    inputs.current[0]?.focus();
-  }
+    dispatch(verifyOtp(otpValue));
   };
 
   /**
@@ -442,28 +415,48 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
             </TouchableOpacity>
 
             <Text style={styles.otpSentText}>
-              Didn't receive OTP?{' '}
-              {timer > 0 ? (
-                <Text>
-                  You can resend in{' '}
-                  <Text style={{color: pallette.primary}}>{timer}s</Text>
-                </Text>
-              ) : (
-                <Text
-                  style={{
-                    color: pallette.primary,
-                    textDecorationLine: 'underline',
-                  }}
-                  onPress={handleResendOtp}>
-                  Resend OTP
-                </Text>
-                
-              )}
-            </Text>
+  Didn't receive OTP?{" "}
+
+  {timer > 0 ? (
+    <Text>
+      You can resend in{" "}
+      <Text style={{ color: pallette.primary }}>
+        {timer}s
+      </Text>
+    </Text>
+  ) : (
+    <>
+      <Text
+        style={styles.linkText}
+        onPress={handleResendOtp}
+      >
+        Resend OTP
+      </Text>
+
+      <Text style={{ color: pallette.grey }}> | </Text>
+
+      <Text
+        style={styles.linkText}
+        onPress={() => setShowHelp(true)}
+      >
+        Help
+      </Text>
+    </>
+  )}
+</Text>
+            
           </View>
         )}
       </View>
       <Toast position="top" visibilityTime={3000} />
+      <NeedHelpPopup
+  visible={showHelp}
+  onClose={() => setShowHelp(false)}
+  onSubmit={(data) => {
+    console.log("Support Ticket:", data);
+    setShowHelp(false);
+  }}
+/>
     </RootScroll>
   );
 };
@@ -556,4 +549,9 @@ const styles = StyleSheet.create({
     marginTop: h * 0.005,
     fontFamily: regular,
   },
+  linkText: {
+  color: pallette.primary,
+  textDecorationLine: 'underline',
+  fontFamily: semibold,
+},
 });

@@ -54,14 +54,16 @@ export const getUserDetails = createAsyncThunk(
   'auth/getUserDetails',
   async (userId: string, { rejectWithValue }) => {
     try {
-      const response = await StationsService.getUserDetails(userId);
-      console.log('Raw API response:', response);
-      console.log('Response data:', response?.data);
-      
-      if (response.success && response.data) {
-        // ✅ CORRECTED: Use the actual API response structure
-        const apiData = response.data.data;
-        
+      // ✅ Call both APIs
+      const userResponse = await StationsService.getUserDetails(userId);
+      const vehicleResponse = await StationsService.getUserVehicles(userId);
+
+      if (userResponse.success) {
+        const apiData = userResponse.data.data;
+
+        // ✅ get vehicles from separate API
+        const vehiclesData = vehicleResponse?.data || [];
+
         const userData: UserDetails = {
           user: {
             id: apiData.id,
@@ -74,19 +76,23 @@ export const getUserDetails = createAsyncThunk(
             username: apiData.username,
             mobileNumber: apiData.mobileNumber,
             fullname: apiData.fullname,
+
+            // 🔥 attach vehicles inside user
+            vehicles: vehiclesData,
           },
-          vehicles: apiData.vehicle || [],
+
+          // 🔥 keep this for existing screens
+          vehicles: vehiclesData,
+
           address: apiData.address || [],
           account: apiData.account || null,
         };
-        
-        console.log('Transformed user data:', userData);
+
         return userData;
       } else {
-        return rejectWithValue(response.message || 'User not found');
+        return rejectWithValue(userResponse.message || 'User not found');
       }
     } catch (error) {
-      console.log('Error in getUserDetails:', error);
       return rejectWithValue(error.message || 'Failed to fetch user details');
     }
   }

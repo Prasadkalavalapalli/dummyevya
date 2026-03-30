@@ -7,174 +7,160 @@ import {
   SafeAreaView,
   StatusBar,
   ActivityIndicator,
+  Modal,
   Linking,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import RazorpayCheckout from 'react-native-razorpay';
 import { pallette, regular, bold } from '../../utils/pallette';
 import Header from '../../components/header-with-skip';
 import StationsService from '../../axios/Apis';
 import { useAppContext } from '../../contexts/app-context';
 import AlertMessage from '../../extra/alertmessage';
 import ErrorMessage from '../../extra/errormessages';
-
-
-// Your Razorpay key (test mode)
-// const RAZORPAY_KEY_ID = 'rzp_test_z51wLt0JB2gGzV';
+import { WebView } from 'react-native-webview';
+import Toast from 'react-native-toast-message';
 
 const AddMoney = () => {
   const navigation = useNavigation();
   const { contextState } = useAppContext();
   const { userId } = contextState;
 
-  // State for amounts
-  const [selectedAmount, setSelectedAmount] = useState<number | null>(null);
+  const [selectedAmount, setSelectedAmount] = useState(null);
   const [customAmount, setCustomAmount] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Alert & error message states
-  const [alertMessage, setAlertMessage] = useState<string>('');
-  const [showConfirm, setShowConfirm] = useState<boolean>(false);
-  const [errorMessage, setErrorMessage] = useState<string>('');
+  const [alertMessage, setAlertMessage] = useState('');
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // Preset amounts for quick selection
+  // NEW STATES
+  const [showWebView, setShowWebView] = useState(false);
+  const [paymentUrl, setPaymentUrl] = useState('');
+  const [currentMerchantOrderId, setCurrentMerchantOrderId] = useState('');
+  const [paymentSuccess, setPaymentSuccess] = useState(false);
+
   const presetAmounts = [500, 1000, 2000];
 
-  /** 🔹 Append number to custom amount input */
-  const handleNumberPress = (number: string) => {
+  const handleNumberPress = (number) => {
     setCustomAmount(prev => (prev === '0' ? number : prev + number));
     setSelectedAmount(null);
   };
 
-  /** 🔹 Remove last entered digit */
   const handleBackspace = () => {
     setCustomAmount(prev => (prev.length <= 1 ? '' : prev.slice(0, -1)));
   };
 
-  /** 🔹 Clear all input */
   const handleClear = () => {
     setCustomAmount('');
     setSelectedAmount(null);
   };
 
-  /** 🔹 Get final entered/selected amount */
   const getCurrentAmount = () => selectedAmount || parseInt(customAmount) || 0;
 
-  /** 🔹 Initiate Razorpay payment */
-  // const initiateRazorpayPayment = async (transactionData: any, amount: number) => {
-  //   return new Promise((resolve, reject) => {
-  //     const options = {
-  //       description: 'EVya Wallet Top-up',
-  //       image: require('../../assets/images/logo.png'),
-  //       currency: 'INR',
-  //       key: RAZORPAY_KEY_ID,
-  //       amount: (amount * 100).toString(), // Convert to paise
-  //       name: 'EVya',
-  //       order_id: transactionData.transactionId,
-  //       prefill: {
-  //         name: 'EVya User',
-  //       },
-  //       theme: { color: pallette.primary },
-  //       notes: {
-  //         description: `Wallet top-up of ₹${amount}`,
-  //         userId: userId?.toString(),
-  //         transactionId: transactionData.transactionId,
-  //       },
-  //       modal: {
-  //         ondismiss: () => reject(new Error('Payment cancelled by user')),
-  //       },
-  //     };
+  // CORRECTED PAYMENT FUNCTION
+  const handleContinue = async () => {
+    const amount = getCurrentAmount();
 
-  //     RazorpayCheckout.open(options)
-  //       .then((data: any) => {
-  //         resolve({
-  //           razorpay_payment_id: data.razorpay_payment_id,
-  //           razorpay_order_id: data.razorpay_order_id,
-  //           razorpay_signature: data.razorpay_signature,
-  //           transactionId: transactionData.transactionId,
-  //           amount: amount,
-  //         });
-  //       })
-  //       .catch((error: any) => {
-  //         if (error.error) {
-  //           const code = error.error.code;
-  //           const description = error.error.description || 'Payment failed';
-  //           if (code === 0) reject(new Error('Payment cancelled by user'));
-  //           else if (code === 1) reject(new Error('Network error: Please check your internet connection'));
-  //           else reject(new Error(description));
-  //         } else {
-  //           reject(new Error(error.description || 'Payment failed'));
-  //         }
-  //       });
-  //   });
-  // };
-
-  /** 🔹 Handle continue button click */
- const handleContinue = async () => {
-  const amount = getCurrentAmount();
-
-  if (amount < 50) {
-    setAlertMessage('Minimum top-up amount is ₹50');
-    setShowConfirm(false);
-    return;
-  }
-
-  if (amount > 100000) {
-    setAlertMessage('Maximum top-up amount is ₹1,00,000');
-    setShowConfirm(false);
-    return;
-  }
-
-  setIsProcessing(true);
-
-  try {
-    const merchantOrderId = 'TX' + Date.now();
-
-    const response = await StationsService.createPhonePePayment({
-      merchantOrderId: merchantOrderId,
-      amount: amount * 100,
-      expireAfter: 1200,
-        userId: userId,        
-
-    });
-
-    console.log('PhonePe Response:', response);
-
-    if (!response.success || !response.redirectUrl) {
-      throw new Error('Failed to initiate payment. Please try again.');
+    if (amount < 50) {
+      setAlertMessage('Minimum top-up amount is ₹50');
+      return;
     }
 
-    await Linking.openURL(response.redirectUrl);
+    if (amount > 100000) {
+      setAlertMessage('Maximum top-up amount is ₹1,00,000');
+      return;
+    }
 
-    setTimeout(async () => {
+    setIsProcessing(true);
+    setErrorMessage(''); // Clear any previous errors
+
+    const merchantOrderId = 'TX' + Date.now();
+    setCurrentMerchantOrderId(merchantOrderId);
+
+    try {
+      const response = await StationsService.createPhonePePayment({
+        merchantOrderId,
+        amount: amount * 100,
+        expireAfter: 1200,
+        userId: userId,
+      });
+
+      if (!response?.success || !response?.redirectUrl) {
+        throw new Error('Failed to initiate payment');
+      }
+
+      // OPEN WEBVIEW MODAL
+      setPaymentUrl(response.redirectUrl);
+      setShowWebView(true);
+
+      // Start polling after a delay
+      setTimeout(() => {
+        checkPaymentStatus(merchantOrderId, amount);
+      }, 2000);
+
+    } catch (error) {
+      setErrorMessage(error.message || 'Something went wrong');
+      setIsProcessing(false);
+    }
+  };
+
+  const checkPaymentStatus = (merchantOrderId, amount) => {
+    let attempts = 0;
+    let intervalId = null;
+
+    const checkStatus = async () => {
+      attempts++;
+
       try {
         const statusResponse = await StationsService.checkPhonePeStatus(merchantOrderId);
-        console.log('Payment Status:', statusResponse.state);
+        
+        if (statusResponse?.state === 'COMPLETED') {
+          if (intervalId) clearInterval(intervalId);
+          setIsProcessing(false);
+          setPaymentSuccess(true);
+          
+          // Don't close WebView immediately, let user see success screen
+          // Wait 5 seconds on the success screen before closing and navigating
+          setTimeout(() => {
+            setShowWebView(false);
+            Toast.show({
+                          type: 'success',
+                          text1: 'Payment Successful',
+                          text2: `₹${amount} added successfully.`,
+                        });
+                        
 
-        if (statusResponse.state === 'COMPLETED') {
-          setAlertMessage(`₹${amount} has been added to your wallet.`);
-          setShowConfirm(false);
-          navigation.navigate('Wallet', { refresh: true, timestamp: Date.now() });
-
-        } else if (statusResponse.state === 'FAILED') {
-          setErrorMessage('Payment failed. Please try again.');
-        } else {
-          setAlertMessage('Payment is being processed. Please check your wallet in a few minutes.');
-          setShowConfirm(false);
+            navigation.navigate('Wallet', { refresh: true });
+          }, 5000);
+          
+        } else if (statusResponse?.state === 'FAILED') {
+          if (intervalId) clearInterval(intervalId);
+          setIsProcessing(false);
+          setShowWebView(false);
+           Toast.show({
+                          type: 'error',
+                          text1: 'Payment failed',
+                          text2: `Payment is been
+                           not processed.Please Try Again.`,
+                        });
+        } else if (attempts >= 12) { // Increased attempts to 12 (60 seconds)
+          if (intervalId) clearInterval(intervalId);
+          setIsProcessing(false);
+          setErrorMessage('Payment is being processed. Please check your wallet shortly.');
         }
       } catch (err) {
-        setErrorMessage('Could not verify payment. Please check your wallet.');
+        console.error('Status check error:', err);
+        if (attempts >= 12) {
+          if (intervalId) clearInterval(intervalId);
+          setIsProcessing(false);
+          setErrorMessage('Unable to verify payment status. Please check your wallet.');
+        }
       }
-    }, 10000);
+    };
 
-  } catch (error: any) {
-    setErrorMessage(error.message || 'Something went wrong. Please try again.');
-  } finally {
-    setIsProcessing(false);
-  }
-};
+    intervalId = setInterval(checkStatus, 5000);
+  };
 
-  /** 🔹 Get display string for amount */
   const getDisplayAmount = () => {
     if (selectedAmount) return `₹ ${selectedAmount}`;
     if (customAmount) return `₹ ${customAmount}`;
@@ -183,31 +169,43 @@ const AddMoney = () => {
 
   const isContinueEnabled = getCurrentAmount() > 0;
 
+  const handleCloseWebView = () => {
+    if (paymentSuccess) {
+      // If payment was successful, don't allow manual close
+      setAlertMessage('Please wait while we process your payment...');
+      return;
+    }
+    setShowWebView(false);
+    setIsProcessing(false);
+    setPaymentUrl('');
+    setCurrentMerchantOrderId('');
+    setPaymentSuccess(false);
+  };
+
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" backgroundColor={pallette.white} />
+      <StatusBar barStyle="dark-content" />
 
-      {/* Header */}
       <View style={styles.header}>
-        <Header
-          onback={() => navigation.goBack()}
-          active={1}
-          onSkip={() => {}}
-          skippable={false}
-          hastitle={true}
-          title={'Top Up Wallet'}
+        <Header 
+          onback={() => navigation.goBack()} 
+          active={1} 
+          onSkip={() => {}} 
+          skippable={false} 
+          hastitle={true} 
+          title={'Top Up Wallet'} 
         />
       </View>
 
       {/* Main Content */}
       <View style={styles.content}>
         <Text style={styles.subtitle}>Enter amount to add to your wallet</Text>
-
+        
         {/* Amount Display */}
         <View style={styles.amountDisplay}>
           <Text style={styles.amountText}>{getDisplayAmount()}</Text>
         </View>
-
+        
         {/* Preset Amounts */}
         <View style={styles.presetContainer}>
           {presetAmounts.map(amount => (
@@ -234,24 +232,39 @@ const AddMoney = () => {
             </TouchableOpacity>
           ))}
         </View>
-
+        
         {/* Keypad */}
         <View style={styles.keypadContainer}>
           {['123', '456', '789', 'C0⌫'].map((row, rowIndex) => (
             <View key={rowIndex} style={styles.keypadRow}>
               {row.split('').map(char => {
                 if (char === 'C') return (
-                  <TouchableOpacity key={char} style={styles.keypadButton} onPress={handleClear} disabled={isProcessing}>
+                  <TouchableOpacity
+                    key={char}
+                    style={styles.keypadButton}
+                    onPress={handleClear}
+                    disabled={isProcessing}
+                  >
                     <Text style={styles.keypadButtonText}>C</Text>
                   </TouchableOpacity>
                 );
                 if (char === '⌫') return (
-                  <TouchableOpacity key={char} style={styles.keypadButton} onPress={handleBackspace} disabled={isProcessing}>
+                  <TouchableOpacity
+                    key={char}
+                    style={styles.keypadButton}
+                    onPress={handleBackspace}
+                    disabled={isProcessing}
+                  >
                     <Text style={styles.keypadButtonText}>⌫</Text>
                   </TouchableOpacity>
                 );
                 return (
-                  <TouchableOpacity key={char} style={styles.keypadButton} onPress={() => handleNumberPress(char)} disabled={isProcessing}>
+                  <TouchableOpacity
+                    key={char}
+                    style={styles.keypadButton}
+                    onPress={() => handleNumberPress(char)}
+                    disabled={isProcessing}
+                  >
                     <Text style={styles.keypadButtonText}>{char}</Text>
                   </TouchableOpacity>
                 );
@@ -259,10 +272,13 @@ const AddMoney = () => {
             </View>
           ))}
         </View>
-
+        
         {/* Continue Button */}
         <TouchableOpacity
-          style={[styles.continueButton, (!isContinueEnabled || isProcessing) && styles.continueButtonDisabled]}
+          style={[
+            styles.continueButton,
+            (!isContinueEnabled || isProcessing) && styles.continueButtonDisabled,
+          ]}
           onPress={handleContinue}
           disabled={!isContinueEnabled || isProcessing}
         >
@@ -276,18 +292,57 @@ const AddMoney = () => {
         </TouchableOpacity>
       </View>
 
-      {/* Alert and Error Components */}
-      <AlertMessage
-        message={alertMessage}
-        showConfirm={showConfirm}
-        onClose={confirmed => {
-          setAlertMessage('');
-          if (confirmed && alertMessage.includes('added to your wallet')) {
-            navigation.navigate('Wallet', { refresh: true });
-          }
-        }}
-      />
+      {/* WEBVIEW MODAL */}
+      <Modal 
+        visible={showWebView} 
+        animationType="slide"
+        onRequestClose={handleCloseWebView}
+      >
+        <View style={{ flex: 1 }}>
+          <WebView
+            source={{ uri: paymentUrl }}
+            startInLoadingState
+            renderLoading={() => (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator size="large" color={pallette.primary} />
+              </View>
+            )}
+            onShouldStartLoadWithRequest={(request) => {
+              if (request.url.startsWith('upi://') || request.url.startsWith('paytm://') || request.url.startsWith('tez://')) {
+                Linking.openURL(request.url);
+                return false;
+              }
+              return true;
+            }}
+            onNavigationStateChange={(navState) => {
+              const url = navState.url;
+              
+              if (url.includes('success') || url.includes('approved')) {
+                // Mark payment as successful but DON'T close WebView
+                setPaymentSuccess(true);
+                setIsProcessing(false);
+                
+                // Wait 5 seconds on the success screen before closing and navigating
+                setTimeout(() => {
+                  setShowWebView(false);
+                  setErrorMessage('Payment Successful!'); // Use AlertMessage for success
+                  navigation.navigate('Wallet', { refresh: true });
+                }, 5000);
+              }
+              
+              if (url.includes('failed') || url.includes('cancel') || url.includes('declined')) {
+                // Close immediately for failure
+                setShowWebView(false);
+                setIsProcessing(false);
+                setErrorMessage('Payment Failed or Cancelled'); // Use ErrorMessage for errors
+                setPaymentSuccess(false);
+              }
+            }}
+          />
+        </View>
+      </Modal>
 
+      <AlertMessage message={alertMessage} />
       <ErrorMessage message={errorMessage} />
     </SafeAreaView>
   );
@@ -315,6 +370,7 @@ const styles = StyleSheet.create({
   continueButton: { backgroundColor: pallette.primary, paddingVertical: 16, borderRadius: 12, alignItems: 'center', marginBottom: 30 },
   continueButtonDisabled: { backgroundColor: pallette.grey },
   continueButtonText: { fontSize: 18, fontFamily: bold, color: pallette.white },
+  loadingContainer: { flex: 1, justifyContent: 'center', alignItems: 'center' },
 });
 
 export default AddMoney;

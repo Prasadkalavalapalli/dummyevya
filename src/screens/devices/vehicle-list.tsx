@@ -93,7 +93,7 @@ const AnimatedCard: React.FC<{ item: Vehicle; navigation: any }> = ({ item, navi
 const VehicleListScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   // Fetch vehicles from Redux store
   const { vehicles } = useSelector((state: any) => state.auth);
-
+console.log(vehicles)
   return (
     <View style={styles.container}>
       {/* Vehicle List */}

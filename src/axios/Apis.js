@@ -3,7 +3,6 @@ const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
 const BASE_URL = "https://server.evyaa.com/api/mobile";  //backend-server apis from mobile controller to only app related apis
 const baseurl="https://server.evyaa.com/services"; //backend-server apis common used for both app and portal
 const OCPP_URL="https://ocpp.evyaa.com/ocpp"; //ocpp-server apis ocpp related api for app
-const PHONEPE_URL = "https://subreniform-intently-fonda.ngrok-free.dev/api/phonepe";
 
 const apiClient = axios.create({
   baseURL: BASE_URL,
@@ -117,31 +116,6 @@ const getStations = async ({ location, filters, search, from, to } = {}, signal)
   return stationsData.map(transformStationData);
 };
 
-// this shows the apev stations
-// const getStations = async ({ location, filters, search, from, to } = {}, signal) => {
-//   try {
-//     const params = {};
-
-//     if (location?.latitude != null) params.latitude = location.latitude;
-//     if (location?.longitude != null) params.longitude = location.longitude;
-
-//     const response = ConvertedEVStations;
-
-//     // ✅ If API returns stations, use them
-//     if (Array.isArray(response.data) && response.data.length > 0) {
-//       return response.data.map(transformStationData);
-//     }
-//     // ✅ Otherwise use local fallback data
-//     console.warn("No API data found, using local EV station data");
-//     return ConvertedEVStations().map((st, index) => transformStationData(st, index));
-//   } catch (error) {
-//     console.error("API failed, using local EV station data:", error);
-//     // ✅ Use local fallback on error
-//     return ConvertedEVStations().map((st, index) => transformStationData(st, index));
-//   }
-// };
-
-
 const getTransactionTitle = (transaction) => {
   if (transaction.amtCredit > 0) return "Amount Credited";
   if (transaction.amtDebit > 0) return "Amount Debited";
@@ -219,7 +193,7 @@ sendOtp: async (mobileNumber) => {
        const response = {
       success: true || false,
       message:  "OTP verified successfully",
-      data: {userId:1}
+      data: {userId:3}
     };
      return {
       success: response.success || false,
