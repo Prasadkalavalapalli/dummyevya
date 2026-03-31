@@ -4,7 +4,7 @@ import { useNavigation } from '@react-navigation/native';
 import { pallette } from '../../utils/pallette';
 import { h, w } from '../../constants/dimensions';
 import { adjust } from '../../helpers/common-functions';
-import { regular, semibold } from '../../utils/fonts';
+import { bold, regular, semibold } from '../../utils/fonts';
 import strings from '../../utils/strings';
 
 /**
@@ -16,6 +16,14 @@ interface VehicleInfo {
   registrationNo?: string;
   battery?: string;
   tracking?: string;
+  description?: string;
+  variant?: {
+    registrationNo?: string;
+    chargerType?: string;
+    batterycapacity?: string;
+    rangeKm?: string;
+    power?: string;
+  };
   [key: string]: any;
 }
 
@@ -48,29 +56,47 @@ const CarInfo = ({ info }: CarInfoProps) => {
     >
       {/* Left Section: Vehicle Details */}
       <View style={styles.detailsContainer}>
-        <Text style={styles.connectorTypeText}>{info?.connectorType}</Text>
-        
-        <View style={styles.vehicleTextContainer}>
-          <Text numberOfLines={2} style={styles.modelText}>
-            {info?.model}
-          </Text>
-          <Text style={styles.registrationText}>{info?.registrationNo}</Text>
-        </View>
-        
-        <View style={styles.statusContainer}>
-          <View style={styles.statusItem}>
-            <Image
-              source={require('../../assets/images/home/battery.png')}
-              style={styles.statusIcon}
-            />
-            <Text style={styles.statusText}>{info?.battery || '25%'}</Text>
+        <Text numberOfLines={2} style={styles.title}>
+          {info?.description || 'Vehicle'} ({info?.model })
+        </Text>
+
+        <Text style={styles.RegnoValue}>
+          {info?.registrationNo || 'No Registration'}
+        </Text>
+
+        <View style={styles.chargerContainer}>
+
+  <View style={styles.chargerBadge}>
+    <Text style={styles.chargerValue}>
+      {info?.variant?.chargerType || 'No Charger Info'}
+    </Text>
+  </View>
+</View>
+
+        {/* STATS */}
+        <View style={styles.statsRow}>
+          <View style={styles.statBox}>
+            <Text style={styles.statLabel}>Capacity</Text>
+            <Text style={styles.statValue}>
+              {info?.variant?.batterycapacity +' units'|| '--'}
+            </Text>
+            
           </View>
-          <View style={styles.statusItem}>
-            <Image
-              source={require('../../assets/images/home/track.png')}
-              style={styles.statusIcon}
-            />
-            <Text style={styles.statusText}>{info?.tracking || '24km'}</Text>
+
+          <View style={styles.statBox}>
+            <Text style={styles.statLabel}>Range</Text>
+            <Text style={styles.statValue}>
+              {info?.variant?.rangeKm +' kms' || '--'}
+            </Text>
+            
+          </View>
+
+          <View style={styles.statBox}>
+             <Text style={styles.statLabel}>Power</Text>
+            <Text style={styles.statValue}>
+              {info?.variant?.power+'' || '--'}
+            </Text>
+           
           </View>
         </View>
       </View>
@@ -103,62 +129,79 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   detailsContainer: {
-    width: w * 0.4,
-    maxHeight: h * 0.12,
+    flex: 1,
     justifyContent: 'space-around',
     paddingHorizontal: w * 0.02,
   },
   imageContainer: {
-    width: w * 0.4,
-    maxHeight: h * 0.12,
-    justifyContent: 'space-around',
-    paddingHorizontal: w * 0.02,
-  },
-  connectorTypeText: {
-    fontSize: adjust(12),
-    color: pallette.grey,
-    fontFamily: regular,
-    padding: 0,
-  },
-  vehicleTextContainer: {
-    marginVertical: h * 0.005,
-  },
-  modelText: {
-    fontSize: adjust(14),
-    color: pallette.black,
-    fontFamily: semibold,
-  },
-  registrationText: {
-    fontSize: adjust(14),
-    color: pallette.grey,
-    fontFamily: regular,
-  },
-  statusContainer: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-  },
-  statusItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    width: '50%',
+    width: w * 0.35,
     justifyContent: 'center',
-    gap: w * 0.02,
+    alignItems: 'center',
   },
-  statusIcon: {
-    height: h * 0.025,
-    width: h * 0.025,
-    resizeMode: 'contain',
+  title: {
+    fontSize: adjust(13),
+    fontFamily: semibold,
+    color: '#111',
+    marginBottom: 4,
   },
-  statusText: {
-    fontSize: adjust(12),
-    color: pallette.black,
+  subText: {
+    fontSize: adjust(10),
+    color: '#666',
+    fontFamily: regular,
+    marginTop: 2,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
+  statBox: {
+    alignItems: 'center',
+  },
+  statValue: {
+    fontSize: adjust(11),
+    fontFamily: semibold,
+    color: '#000',
+  },
+  statLabel: {
+    fontSize: adjust(8),
+    color: '#888',
     fontFamily: regular,
   },
   carImage: {
-    width: w * 0.45,
-    height: h * 0.2,
+    width: '100%',
+    height: h * 0.13,
     resizeMode: 'contain',
   },
+  chargerContainer: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  marginTop: 4,
+  flexWrap: 'wrap',
+},
+chargerLabel: {
+  fontSize: adjust(10),
+  color: '#666',
+  fontFamily: regular,
+  marginRight: 6,
+},
+chargerBadge: {
+  backgroundColor: '#E8F0FE',
+  paddingHorizontal: w * 0.02,
+  paddingVertical: h * 0.003,
+  borderRadius: w * 0.01,
+  alignSelf: 'flex-start',
+},
+chargerValue: {
+  fontSize: adjust(10),
+  color: '#007AFF',
+  fontFamily: semibold,
+},
+RegnoValue: {
+  fontSize: adjust(12),
+  
+  fontFamily: semibold,
+},
 });
 
 export default CarInfo;

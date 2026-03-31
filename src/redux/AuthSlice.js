@@ -62,7 +62,7 @@ export const getUserDetails = createAsyncThunk(
         const apiData = userResponse.data.data;
 
         // ✅ get vehicles from separate API
-        const vehiclesData = vehicleResponse?.data || [];
+        // const vehiclesData = vehicleResponse?.data || [];
 
         const userData: UserDetails = {
           user: {
@@ -78,11 +78,11 @@ export const getUserDetails = createAsyncThunk(
             fullname: apiData.fullname,
 
             // 🔥 attach vehicles inside user
-            vehicles: vehiclesData,
+            vehicles: apiData.vehicle,
           },
 
           // 🔥 keep this for existing screens
-          vehicles: vehiclesData,
+          vehicles: apiData.vehicle,
 
           address: apiData.address || [],
           account: apiData.account || null,

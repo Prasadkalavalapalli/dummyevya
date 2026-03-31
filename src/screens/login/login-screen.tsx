@@ -18,7 +18,6 @@ import {semibold, regular, medium} from '../../utils/fonts';
 import {AppContext} from '../../contexts/app-context';
 import strings from '../../utils/strings';
 import Toast from 'react-native-toast-message';
-import NeedHelpPopup from '../../extra/NeedHelpScreen' 
 import { 
   sendOtp, 
   verifyOtp, 
@@ -29,8 +28,9 @@ import {
   getUserDetails 
 } from '../../redux/AuthSlice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Button } from 'react-native-paper';
+import NeedHelpPopup from '../../extra/NeedHelpScreen';
 
+// Define RootState type based on your store structure
 interface RootState {
   auth: {
     mobileNumber: string;
@@ -40,6 +40,7 @@ interface RootState {
     otpVerified: boolean;
     userId: string | null;
     error: string | null;
+    user: any;
   };
 }
 
@@ -47,7 +48,7 @@ interface LoginProps {
   navigation: any;
 }
 
-const Login: React.FC<LoginProps> = ({navigation,route}) => {
+const Login: React.FC<LoginProps> = ({navigation, route}) => {
   // Context for authentication
   const context = useContext(AppContext);
   if (!context) {
@@ -64,7 +65,8 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
     otpSent, 
     otpVerified, 
     userId,
-    error 
+    error,
+    user 
   } = useSelector((state: RootState) => state.auth);
 
   // Local state management
@@ -75,26 +77,27 @@ const Login: React.FC<LoginProps> = ({navigation,route}) => {
   const [disabled, setDisabled] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [otpErrorMsg, setOtpErrorMsg] = useState<string>('');
-  const [showHelp, setShowHelp] = useState(false);
-
+  const [verifying, setVerifying] = useState<boolean>(false);
+const [showHelp,setShowHelp]= useState(false);
   // Derived loading states
   const loadingOtp = loading && !otpSent;
   const loadingVerify = loading && otpSent;
-const { mobile: routeMobile, skipToOtp } = route?.params || {};
+  const { mobile: routeMobile, skipToOtp } = route?.params || {};
 
-useEffect(() => {
-  if (routeMobile && !mobile) {
-    const formattedMobile = `+91 ${routeMobile}`;
-    setMobile(formattedMobile);
-    
-    // Auto-send OTP if skipToOtp flag is set
-    if (skipToOtp) {
-      const phoneNo = routeMobile.replace(/\D/g, '').slice(-10);
-      dispatch(sendOtp(phoneNo));
-      dispatch(setMobileNumber(phoneNo));
+  useEffect(() => {
+    if (routeMobile && !mobile) {
+      const formattedMobile = `+91 ${routeMobile}`;
+      setMobile(formattedMobile);
+      
+      // Auto-send OTP if skipToOtp flag is set
+      if (skipToOtp) {
+        const phoneNo = routeMobile.replace(/\D/g, '').slice(-10);
+        dispatch(sendOtp(phoneNo));
+        dispatch(setMobileNumber(phoneNo));
+      }
     }
-  }
-}, [routeMobile, skipToOtp]);
+  }, [routeMobile, skipToOtp]);
+
   /**
    * Handles successful OTP verification and user login
    */
@@ -102,14 +105,16 @@ useEffect(() => {
     const handleLoginAfterOtp = async () => {
       if (otpVerified && userId) {
         try {
+          setVerifying(true);
+          
           // Store user ID and update authentication context
           const userIdString = userId.toString();
           await AsyncStorage.setItem(ID, userIdString);
           const loginSuccess = await login(userIdString);
           
           if (loginSuccess) {
-            // Fetch user details and show success message
-            dispatch(getUserDetails(userId));
+            // Fetch user details to check if they have vehicles
+            const userDetails = await dispatch(getUserDetails(userId)).unwrap();
             
             Toast.show({
               type: 'success',
@@ -117,25 +122,49 @@ useEffect(() => {
               text2: 'You have successfully logged in.',
             });
 
-             setTimeout(() => {
-          // Navigate to main app screen
-            navigation.reset({
-              index: 0,
-              routes: [
-                {
-                  name: strings.app,
-                  key: `home-${Date.now()}`,
-                },
-              ],
-            });},500)
-            
+            setTimeout(() => {
+              // Check if user has any vehicles
+              if (userDetails?.vehicles && userDetails.vehicles.length > 0) {
+                // Existing user with vehicles - go to home
+                navigation.reset({
+                  index: 0,
+                  routes: [
+                    {
+                      name: strings.app,
+                      key: `home-${Date.now()}`,
+                    },
+                  ],
+                });
+              } else {
+                //                 navigation.navigate(strings.addvehicle, {
+                //   from: 'login'
+                // });
+
+                // New user or user with no vehicles - go to Add Vehicle screen
+                navigation.reset({
+                  index: 0,
+                  routes: [
+                    {
+                      name: strings.addvehicle,
+                      params: { 
+                        from: 'login',
+                        newUser: true
+                      },
+                    },
+                  ],
+                });
+              }
+            }, 500);
           }
         } catch (err) {
+          console.log('Login after OTP error:', err);
           Toast.show({
             type: 'error',
             text1: 'Login Error',
             text2: 'An error occurred during login.',
           });
+        } finally {
+          setVerifying(false);
         }
       }
     };
@@ -147,16 +176,18 @@ useEffect(() => {
    * Updates active screen when OTP is sent
    */
   useEffect(() => {
-  if (otpSent || skipToOtp) {
-    setActive(1);
-  }
-}, [otpSent, skipToOtp]);
+    if (otpSent || skipToOtp) {
+      setActive(1);
+    }
+  }, [otpSent, skipToOtp]);
 
   /**
    * Handles authentication errors from Redux
    */
   useEffect(() => {
     if (error) {
+      console.log('Auth error:', error);
+      
       // Extract error code from error string
       const errorCodeMatch = error.match(/errorCode[:\s]*(\d+)/i) || error.match(/(\d+)/);
       const errorCode = errorCodeMatch ? errorCodeMatch[1] : null;
@@ -174,6 +205,16 @@ useEffect(() => {
             mobile: phoneForRegistration 
           });
         }, 500);
+      } else if (error.includes('Invalid OTP') || error.includes('incorrect')) {
+        Toast.show({
+          type: 'error',
+          text1: 'Invalid OTP',
+          text2: 'Please enter the correct OTP.',
+        });
+        // Clear OTP fields
+        setOtp(Array(4).fill(''));
+        // Focus first input
+        setTimeout(() => inputs.current[0]?.focus(), 100);
       } else {
         Toast.show({
           type: 'error',
@@ -201,9 +242,13 @@ useEffect(() => {
    * Handles OTP input changes and auto-focus
    */
   const handleOtpChange = (value: string, index: number) => {
+    // Only allow numbers
+    if (value && !/^\d+$/.test(value)) return;
+    
     const newOtp = [...otp];
     newOtp[index] = value;
     setOtp(newOtp);
+    setOtpErrorMsg('');
 
     if (value && index < newOtp.length - 1) {
       inputs.current[index + 1]?.focus();
@@ -231,8 +276,20 @@ useEffect(() => {
     }
     
     setErrorMsg('');
-    dispatch(sendOtp(phoneNo));
-    dispatch(setMobileNumber(phoneNo));
+    
+    try {
+      console.log('Sending OTP for:', phoneNo);
+      const result = await dispatch(sendOtp(phoneNo)).unwrap();
+      console.log('OTP sent successfully:', result);
+      dispatch(setMobileNumber(phoneNo));
+    } catch (error) {
+      console.log('Send OTP error:', error);
+      Toast.show({
+        type: 'error',
+        text1: 'Failed to send OTP',
+        text2: 'Please try again.'
+      });
+    }
   };
 
   /**

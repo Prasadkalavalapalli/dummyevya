@@ -68,11 +68,12 @@ const CarList = ({
    * @param {Object} event - Scroll event object
    */
   const handleScrollEnd = (event: any): void => {
-    const contentOffsetX = event.nativeEvent.contentOffset.x;
-    const viewWidth = event.nativeEvent.layoutMeasurement.width;
-    const newIndex = Math.round(contentOffsetX / viewWidth);
-    setActive(newIndex);
-  };
+  const contentOffsetX = event.nativeEvent.contentOffset.x;
+  const newIndex = Math.round(contentOffsetX / w);
+  if (newIndex >= vehicles.length) return;
+
+  setActive(newIndex);
+};
 
   /**
    * Renders individual vehicle item or add vehicle card
@@ -106,6 +107,8 @@ const CarList = ({
     );
   };
 
+  console.log("vehicles length:", vehicles.length);
+console.log("active index:", active);
   /**
    * Renders pagination indicators below the carousel
    * @returns {JSX.Element} Pagination indicators container
@@ -128,39 +131,40 @@ const CarList = ({
     </View>
   );
 
+ 
   return (
-    <>
-      <FlatList
-        ref={flatListRef}
-        data={extendedVehicles}
-        renderItem={renderVehicleItem}
-        keyExtractor={(_, index) => index.toString()}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        pagingEnabled
-        onMomentumScrollEnd={handleScrollEnd}
-        initialNumToRender={1}
-        snapToAlignment="center"
-        decelerationRate="fast"
-        contentContainerStyle={styles.listContent}
-      />
+  <View style={styles.container}>
+    <FlatList
+      ref={flatListRef}
+      data={extendedVehicles}
+      renderItem={renderVehicleItem}
+      keyExtractor={(_, index) => index.toString()}
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      pagingEnabled
+      onMomentumScrollEnd={handleScrollEnd}
+      snapToAlignment="center"
+      decelerationRate="fast"
+      snapToInterval={w}
+    />
 
-      {renderPaginationIndicators()}
-    </>
-  );
+    {renderPaginationIndicators()}
+  </View>
+);
 };
 
 const styles = StyleSheet.create({
   indicatorContainer: {
     flexDirection: 'row',
     alignSelf: 'center',
-    marginTop: h * 0.01,
+    // marginTop: h * 0.01,
   },
   indicator: {
-    height: 5,
-    borderRadius: 5,
-    marginHorizontal: w * 0.01,
-  },
+  height: 6,
+  width: 10,
+  borderRadius: 5,
+  marginHorizontal: 5,
+},
 
   /** ✅ FIX: Ensure paging & centering works correctly */
   itemWrapper: {
@@ -171,7 +175,7 @@ const styles = StyleSheet.create({
 
   /** ✅ FIX: Prevent cards from going behind absolute-positioned map */
   listContent: {
-    paddingBottom: h * 0.65,
+    paddingBottom: h * 0.5,
   },
 
   addCard: {

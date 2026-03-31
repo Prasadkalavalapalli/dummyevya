@@ -73,7 +73,7 @@ console.log("transactions",transactions);
         setWalletData(result.wallet);
         setAllTransactions(result.transactions);
         // Show latest 5 transactions
-        setTransactions(result.transactions.slice(-5));
+        setTransactions(result.transactions.slice(0,5));
       } else {
         setError(result.message || 'Failed to load wallet data');
       }
