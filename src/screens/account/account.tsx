@@ -116,6 +116,20 @@ const AccountTabs: React.FC<AccountTabsProps> = ({ navigation }) => {
       onPress: () => nav(navigation, strings.aboutevya), 
      
     },
+     { 
+      id: "10", 
+      title: "Join As Fleet", 
+      icon: "taxi", 
+      onPress: () => nav(navigation, strings.addfleet), 
+     
+    }, 
+    // { 
+    //   id: "11", 
+    //   title: "Join As Driver", 
+    //   icon: "id-card", 
+    //   onPress: () => nav(navigation, strings.adddriver), 
+     
+    // },
   ];
 
   /**

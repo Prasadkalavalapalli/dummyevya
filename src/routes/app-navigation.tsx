@@ -45,6 +45,8 @@ import FavouriteStation from '../screens/station-details/FavouriteStation';
 import WebMapSection from '../screens/map/WebMapSection';
 import RFIDScreen from '../screens/wallet/RFIDScreen';
 import RFIDTabs from '../screens/account/rfid/RFIDTabs';
+import AddFleet from '../screens/add fleet and driver/AddFleet';
+// import AddDriver from '../screens/add fleet and driver/AddDriver';
 // import BookingSuccessPopup from '../screens/station-details/BookingSuccessPopup';
 
 const Stack = createNativeStackNavigator();
@@ -82,6 +84,8 @@ const HomeNav = () => {
       <Stack.Screen name="WebMapSection"  component={WebMapSection}  />
       <Stack.Screen name={strings.rfid}component={RFIDScreen}/>
       <Stack.Screen name={strings.rfids}component={RFIDTabs}/>
+      <Stack.Screen name={strings.addfleet} component={AddFleet}/>
+      {/* <Stack.Screen name={strings.adddriver} component={AddDriver}/> */}
     </Stack.Navigator>
   );
 };

@@ -1,8 +1,9 @@
+// import AddDriver from "../screens/add fleet and driver/AddDriver";
+import AddFleet from "../screens/add fleet and driver/AddFleet";
 
 const strings = {
     landing: 'Landing',
     onboarding: 'OnBoarding',
-    
     app: 'App',
     auth: 'Auth',
     login: 'Login',
@@ -30,10 +31,8 @@ const strings = {
     store: 'Store',
     storetab: 'Store Tab',
     addvehicle: 'Add Vehicle',
-    
     needhelp:'NeedHelp',
     help:'Help',
-    // bookingsuccess:'BookingSuccessPopup',
     BookingSuccessPopup:'MyBookings',
     stationslist: "StationsList", 
     routescreen:"RouteScreen",
@@ -46,7 +45,9 @@ const strings = {
     paymentmethods:"PaymentPage",
     favstations:"FavouriteStation",
     rfid:"RFIDScreen",
-    rfids:"RFIDTabs"
+    rfids:"RFIDTabs",
+    addfleet:"AddFleet",
+    // adddriver:"AddDriver"
 }
 
 export default strings;

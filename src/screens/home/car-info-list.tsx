@@ -157,7 +157,7 @@ const styles = StyleSheet.create({
   indicatorContainer: {
     flexDirection: 'row',
     alignSelf: 'center',
-    // marginTop: h * 0.01,
+  // mar  ginTop: h * 0.01,
   },
   indicator: {
   height: 6,

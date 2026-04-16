@@ -118,7 +118,7 @@ const getCurrentTimeSlot = (): string => {
 const isTimeSlotInPast = (timeSlot: string): boolean => {
   const currentTimeMinutes = convertTimeToMinutes(getCurrentTimeSlot());
   const slotTimeMinutes = convertTimeToMinutes(timeSlot);
-  return slotTimeMinutes < currentTimeMinutes;
+  return slotTimeMinutes <= currentTimeMinutes;
 };
 
 // NEW FUNCTION: Round minutes DOWN to the nearest 15-minute interval (for start times)

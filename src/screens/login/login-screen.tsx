@@ -29,6 +29,8 @@ import {
 } from '../../redux/AuthSlice';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NeedHelpPopup from '../../extra/NeedHelpScreen';
+import StationsService from '../../axios/Apis';
+
 
 // Define RootState type based on your store structure
 interface RootState {
@@ -79,11 +81,11 @@ const Login: React.FC<LoginProps> = ({navigation, route}) => {
   const [otpErrorMsg, setOtpErrorMsg] = useState<string>('');
   const [verifying, setVerifying] = useState<boolean>(false);
 const [showHelp,setShowHelp]= useState(false);
+ const [terms,setTerms]=useState(false);
   // Derived loading states
   const loadingOtp = loading && !otpSent;
   const loadingVerify = loading && otpSent;
   const { mobile: routeMobile, skipToOtp } = route?.params || {};
-
   useEffect(() => {
     if (routeMobile && !mobile) {
       const formattedMobile = `+91 ${routeMobile}`;
@@ -338,6 +340,35 @@ const [showHelp,setShowHelp]= useState(false);
       navigation.goBack();
     }
   };
+  const handleCreateTicket = async (data: any) => {
+  console.log("Sending ticket:", data);
+
+  try {
+    await StationsService.createTicket({
+      ...data,
+      type: "Ticket",
+      userId: 0,
+      status: "Open",
+      orgId: 1,
+      priority: "High",
+    });
+
+    Toast.show({
+      type: "success",
+      text1: "Ticket Created Successfully",
+    });
+
+  } catch (error) {
+    console.log("Ticket error", error);
+
+    Toast.show({
+      type: "error",
+      text1: "Failed to create ticket"
+    });
+  }
+
+  setShowHelp(false);
+};
 
   return (
     <RootScroll>
@@ -382,9 +413,31 @@ const [showHelp,setShowHelp]= useState(false);
             />
             {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
 
+
+
+<View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 10 }}>
+  
+  <TouchableOpacity
+  onPress={() => setTerms(!terms)}
+  style={styles.terms}
+>
+  {terms && <View style={{ width: 12, height: 12, backgroundColor: pallette.primary,borderRadius:30}} />}
+</TouchableOpacity>
+  <Text style={styles.acceptanceText} numberOfLines={1}>
+    {" "}By continuing, I accept{" "}
+    
+    <Text
+      style={styles.linkText}
+      onPress={() => navigation.navigate(strings.privacypolicy)}
+    >
+      Terms of Service and Privacy Policy
+    </Text>
+  </Text>
+
+</View>
             <TouchableOpacity
               onPress={handleGetOtp}
-              disabled={disabled || loadingOtp}
+              disabled={disabled || loadingOtp||!terms}
               style={[
                 styles.otpButton,
                 {
@@ -394,16 +447,14 @@ const [showHelp,setShowHelp]= useState(false);
                       : pallette.primary,
                 },
               ]}>
-              {loadingOtp ? (
+              {loadingOtp  ? (
                 <ActivityIndicator color={pallette.white} size="small" />
-              ) : (
+              ): !terms?(<Text style={styles.otpButtonText}>Accept Terms of Service and Privacy Policy</Text>): (
                 <Text style={styles.otpButtonText}>Get OTP</Text>
               )}
             </TouchableOpacity>
             
-            <Text style={styles.acceptanceText}>
-              By continuing, I accept Terms of Service and Privacy Policy.
-            </Text>
+           
           </View>
         ) : (
           // OTP Verification Screen
@@ -506,13 +557,11 @@ const [showHelp,setShowHelp]= useState(false);
         )}
       </View>
       <Toast position="top" visibilityTime={3000} />
-      <NeedHelpPopup
+     {/* vishal added */}
+   <NeedHelpPopup
   visible={showHelp}
   onClose={() => setShowHelp(false)}
-  onSubmit={(data) => {
-    console.log("Support Ticket:", data);
-    setShowHelp(false);
-  }}
+  onSubmit={handleCreateTicket}
 />
     </RootScroll>
   );
@@ -577,6 +626,7 @@ const styles = StyleSheet.create({
     fontSize: adjust(11),
     fontFamily: regular,
     marginVertical: h * 0.02,
+    marginRight:h*0.04,
   },
   otpSentText: {
     color: pallette.black,
@@ -611,4 +661,14 @@ const styles = StyleSheet.create({
   textDecorationLine: 'underline',
   fontFamily: semibold,
 },
+terms:{
+    width: 20,
+    height: 20,
+    borderWidth: 1,
+    borderColor: pallette.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 8,
+    borderRadius:30,
+  }
 });

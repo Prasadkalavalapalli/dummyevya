@@ -3,7 +3,7 @@ const DEFAULT_IMAGE = require("../assets/images/home/m1.png");
 const BASE_URL = "https://server.evyaa.com/api/mobile";  //backend-server apis from mobile controller to only app related apis
 const baseurl="https://server.evyaa.com/services"; //backend-server apis common used for both app and portal
 const OCPP_URL="https://ocpp.evyaa.com/ocpp"; //ocpp-server apis ocpp related api for app
-
+ export const portalurl="https://portal.evyaa.com";
 const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 30000,

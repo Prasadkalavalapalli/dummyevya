@@ -18,6 +18,7 @@ import { useCharging } from '../../contexts/ChargingContext';
 import OnGoingBooking from './on-going-booking';
 import WebMapSection from '../map/WebMapSection';
 import { h } from '../../constants/dimensions';
+import GreenSpinner from './loader';
 
 // Get screen dimensions
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
@@ -63,7 +64,7 @@ const Home = ({ navigation }: any) => {
   const dispatch = useDispatch();
   const { contextState } = useAppContext();
   const { userId } = contextState;
-  const { chargingSession, liveChargingData } = useCharging(); // Get liveChargingData
+  const { chargingSession, liveChargingData } = useCharging();
 
   // Get data from Redux store
   const { vehicles, user, loading, userDataLoaded } = useSelector((state: any) => ({
@@ -74,14 +75,6 @@ const Home = ({ navigation }: any) => {
   }));
 
   const [activevehicle, setActivevehicle] = useState(0);
-
-  // useFocusEffect(
-  //   useCallback(() => {
-  //     if (userId && (!user || Object.keys(user).length === 0)) {
-  //       dispatch(getUserDetails(userId));
-  //     }
-  //   }, [userId, user, dispatch])
-  // );
 
   //vishal added
   useFocusEffect(
@@ -101,8 +94,8 @@ const Home = ({ navigation }: any) => {
           profile={() => nav(navigation, strings.account)}
         />
         <RootScroll>
-          <View style={styles.loadingContainer}>
-            <Text style={styles.loadingText}>Loading your data...</Text>
+          <View >
+          <GreenSpinner/>
           </View>
         </RootScroll>
       </>
@@ -122,12 +115,8 @@ const Home = ({ navigation }: any) => {
         profile={() => nav(navigation, strings.account)}
       />
       <View style={styles.container}>
-        <RootScroll
-          scrollEventThrottle={16}
-          removeClippedSubviews={true}
-          style={styles.scrollView}
-          contentContainerStyle={styles.scrollContent}
-        >
+        {/* Car Card Section - 20% height */}
+        <View style={styles.carContainer}>
           {shouldShowChargingBanner ? (
             <OnGoingBooking
               stationName={chargingSession.stationName}
@@ -138,15 +127,12 @@ const Home = ({ navigation }: any) => {
               onBookingPress={() => nav(navigation, strings.charging)}
               show={true}
               
-              // Pass live charging data
               percentage={liveChargingData?.percentage || 0}
               chargingTime={liveChargingData ? formatChargingTime(liveChargingData.chargingTime) : '0:00'}
               cost={formatCurrency(liveChargingData?.cost || '0.00')}
               units={liveChargingData?.units || 0}
               status={liveChargingData?.status || 'Charging'}
               
-              // Note: onRefreshData is not available here unless you expose it from context
-              // You can either add it to the context or leave it out
               onRefreshData={undefined}
             />
           ) : (
@@ -157,34 +143,21 @@ const Home = ({ navigation }: any) => {
               navigation={navigation}
             />
           )}
+        </View>
 
-        </RootScroll>
-
-        {/* WebMapSection outside of ScrollView with fixed height */}
-        {/* <View style={styles.mapContainer}>
-           <WebMapSection />
-        </View> */}
-
-
-{/* vishal added  */}
-       <View
-  style={[
-    styles.mapContainer,
-    vehicles?.length === 0 && styles.fullMap
-  ]}
->
-  <WebMapSection />
-</View>
+        {/* Map Card Section - 68% height */}
+        <View style={styles.mapContainer}>
+          <WebMapSection />
+        </View>
       </View>
     </>
   );
 };
 
 const styles = StyleSheet.create({
- 
-
   container: {
     flex: 1,
+    backgroundColor: '#fff', // Optional: background color for the gap area
   },
   loadingContainer: {
     flex: 1,
@@ -196,34 +169,29 @@ const styles = StyleSheet.create({
     fontSize: 16,
     color: pallette.grey,
   },
-  scrollView: {
-    flex: 1,
-  },
-  scrollContent: {
-    flexGrow: 1,
-    paddingBottom: 300,
-  },
-  mapContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: h * 0.62,
+  
+  // Car card takes 20% of screen height
+  carContainer: {
+   flex: 2,
+    marginTop: 12,
     backgroundColor: '#fff',
-    margin: 12,
-    borderRadius: 25,
-    overflow: 'hidden',
   },
   
-  //vishal added
-  fullMap: {
-  height: '96%',
-  margin: 12,
-  borderRadius: 24,
+  // Map card takes 68% of screen height
+  mapContainer: {
+  flex: 7,
+  backgroundColor: '#fff',
+  marginHorizontal: 10,   // ✅ only left & right
+  // marginBottom: 10,       // ✅ bottom space
+  borderRadius: 25,
   overflow: 'hidden',
-  backgroundColor: '#fff', 
-}
-
+},
+  
+  // When no vehicles, map takes remaining space
+  fullMap: {
+    height: h * 0.92, // 92% when no car card (20% car + 4% gap + 68% map)
+    marginTop: 12,
+  }
 });
 
 export default Home;
